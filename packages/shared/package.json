@@ -52,7 +52,8 @@
     "./plan/check": "./src/plan/check.ts",
     "./plan/suggest": "./src/plan/suggest.ts",
     "./plan/actuals": "./src/plan/actuals.ts",
-    "./plan/desk-checkup": "./src/plan/desk-checkup.ts"
+    "./plan/desk-checkup": "./src/plan/desk-checkup.ts",
+    "./plan/watchouts": "./src/plan/watchouts.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

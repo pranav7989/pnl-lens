@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { parseLine, type ParsedLine } from '@pnl-lens/shared/plan/parse';
+import { parseLine, validateLine, formatLine, type ParsedLine } from '@pnl-lens/shared/plan/parse';
 import { checkDay } from '@pnl-lens/shared/plan/check';
 import { outcomeOf, scoreDay, type Outcome } from '@pnl-lens/shared/plan/actuals';
 import { suggestRules } from '@pnl-lens/shared/plan/suggest';
@@ -33,6 +33,16 @@ const RULE = z.discriminatedUnion('kind', [
 ]);
 export const DEFAULT_CHECKLIST = ['I wrote my plan before the open', 'I know today’s scheduled events', 'My risk per trade is set', 'I will stop at my daily loss limit'];
 const LINE_COLS = 'id, position, raw_text, input, parsed, check_result, decision, keep_reason, created_at';
+const NUM = z.union([z.number(), z.string().max(20)]).nullable().optional();
+/** the Desk's form: dropdowns and number boxes (validated by validateLine, the same function the browser uses) */
+const FORM_LINE = z.object({
+  underlying: z.string().max(20), kind: z.enum(['CE', 'PE', 'FUT', 'EQ']), strike: NUM, expiry: z.string().max(10).nullable().optional(),
+  side: z.enum(['buy', 'sell']).nullable(), entry: NUM, sl: NUM, target: NUM, lots: NUM, qty: NUM,
+  time: z.string().max(5).nullable().optional(), note: z.string().max(200).nullable().optional(),
+});
+const LINE_BODY = z.object({ text: z.string().trim().min(1).max(300).optional(), line: FORM_LINE.optional(), input: z.enum(['typed', 'voice', 'form']).default('form') })
+  .refine((b) => !!b.text !== !!b.line, 'Send a form line or a typed line');
+export const INDEX_UNDERLYINGS = ['NIFTY', 'BANKNIFTY', 'FINNIFTY', 'MIDCPNIFTY', 'SENSEX'];
 
 export async function tradeCheckRoutes(app: App, deps: Deps) {
   const q = (text: string, values: unknown[] = []) => deps.pool.query(text, values);
@@ -66,6 +76,15 @@ export async function tradeCheckRoutes(app: App, deps: Deps) {
   };
   const journal = async (userId: string, date: string) => (await q(`select id, raw_text, parsed, pnl::float8 as pnl, created_at from public.journal_trades
                                                                      where user_id = $1 and plan_date = $2 order by created_at`, [userId, date])).rows;
+
+  /** A line from the form or typed text -> the same ParsedLine, and its text as stored and shown. */
+  async function readLine(b: z.infer<typeof LINE_BODY>, date: string): Promise<{ parsed: ParsedLine; raw: string }> {
+    if (b.text) return { parsed: parseLine(b.text), raw: b.text };
+    const f = b.line!;
+    const { rows } = await q(`select expiry::text as e from public.expiry_calendar where underlying = $1 and expiry >= $2::date`, [String(f.underlying).toUpperCase(), date]);
+    const parsed = validateLine(f, { expiries: rows.length ? rows.map((r) => r.e) : undefined });
+    return { parsed, raw: parsed.ok || parsed.underlying ? formatLine(parsed) : String(f.underlying || 'line') };
+  }
 
   /** The day's plan vs actual, stored. A day scored from the tradebook keeps the tradebook's off-plan trades. */
   async function rescore(userId: string, date: string, plan: number | null) {
@@ -121,10 +140,19 @@ export async function tradeCheckRoutes(app: App, deps: Deps) {
     // a newer profile (a report was added or removed since): the day's lines are checked again against it
     let dayLines = plan ? await lines(plan) : [];
     if (plan && dayLines.some((l) => l.decision !== 'removed' && (l.check_result?.profile_version ?? null) !== (context.profile?.version ?? null))) dayLines = await recheck(userId, date, plan);
-    const [dayJournal, history] = await Promise.all([journal(userId, date), scores(userId, date)]);
+    const [dayJournal, history, day, usual] = await Promise.all([journal(userId, date), scores(userId, date),
+      q('select daily_loss_limit::float8 as amount, limit_source, limit_set_at from public.trade_plans where user_id = $1 and plan_date = $2', [userId, date]),
+      q(`select coalesce((select (params->>'amount')::float8 from public.trader_rules where user_id = $1 and active and kind = 'max_daily_loss' order by id desc limit 1),
+                         (select max_daily_loss::float8 from public.desk_settings where user_id = $1)) as amount`, [userId])]);
+    const live = dayLines.filter((l) => l.decision !== 'removed');
+    const slSum = live.reduce((n, l) => n + (Number(l.check_result?.loss_at_sl) || 0), 0);
     reply.header('Cache-Control', 'no-store');
     return ok(reply, {
       journal: dayJournal, score: history.find((h) => h.date === date) ?? null, history,
+      limit: { amount: day.rows[0]?.amount ?? null, source: day.rows[0]?.limit_source ?? null, setAt: day.rows[0]?.limit_set_at ?? null, usual: usual.rows[0]?.amount ?? null,
+        slSum, linesWithSl: live.filter((l) => l.parsed?.sl != null).length },
+      riskPerTrade: context.riskPerTrade ?? null, noPlanToday: TEXT.noPlanToday, noSlForRisk: TEXT.noSlForRisk,
+      instruments: [...INDEX_UNDERLYINGS, ...(context.profile?.tradedUnderlyings ?? []).filter((u) => !INDEX_UNDERLYINGS.includes(u))],
       context, lines: dayLines, checklist: checklist.rows[0]?.items ?? DEFAULT_CHECKLIST.map((text) => ({ text, done: false })),
       rules: context.rules.map((r) => ({ ...r, label: ruleLabel(r.kind, r.params, currency) })), suggestions,
       checkedAgainst: profile?.periodTo ? TEXT.checkedAgainst(dayLabel(profile.periodTo)) : null,
@@ -133,16 +161,16 @@ export async function tradeCheckRoutes(app: App, deps: Deps) {
   });
 
   app.post('/desk/plans/:date/lines', { schema: { ...s, summary: 'Add a plan line (checked and stored)', params: z.object({ date: DAY }),
-    body: z.object({ text: z.string().trim().min(1).max(300), input: z.enum(['typed', 'voice']).default('typed') }) } }, async (req, reply) => {
+    body: LINE_BODY } }, async (req, reply) => {
     const userId = await gate(req, reply, req.params.date); if (!userId) return;
-    const parsed = parseLine(req.body.text);
+    const { parsed, raw } = await readLine(req.body, req.params.date);
     if (!parsed.ok) return reply.code(400).send({ error: 'unclear', message: 'Some parts of the line are unclear.', errors: parsed.errors });
     const plan = (await planId(userId, req.params.date, true))!;
     const { rows: [n] } = await q('select count(*)::int as n from public.trade_plan_lines where plan_id = $1', [plan]);
     if (n.n >= 30) return fail(reply, 400, 'too_many_lines', 'A day\'s plan holds up to 30 lines.');
     const { rows: [line] } = await q(`insert into public.trade_plan_lines (plan_id, user_id, position, raw_text, input, parsed, features, check_result, check_version)
                                       select $1, $2, coalesce(max(position), 0) + 1, $3, $4, $5, '{}', '{}', $6 from public.trade_plan_lines where plan_id = $1 returning id`,
-    [plan, userId, req.body.text, req.body.input, JSON.stringify(parsed), CHECK_VERSION]);
+    [plan, userId, raw, req.body.input === 'form' ? 'typed' : req.body.input, JSON.stringify(parsed), CHECK_VERSION]);
     const all = await recheck(userId, req.params.date, plan);
     const mine = all.find((l) => Number(l.id) === Number(line.id))!;
     for (const c of mine.check_result.chips ?? []) await q('insert into public.insight_events (user_id, line_id, chip_key) values ($1, $2, $3)', [userId, line.id, c.key]);
@@ -157,13 +185,13 @@ export async function tradeCheckRoutes(app: App, deps: Deps) {
   }
 
   app.patch('/desk/lines/:id', { schema: { ...s, summary: 'Edit a plan line (checked again)', params: z.object({ id: z.coerce.number().int().positive() }),
-    body: z.object({ text: z.string().trim().min(1).max(300) }) } }, async (req, reply) => {
+    body: LINE_BODY } }, async (req, reply) => {
     const userId = await gate(req, reply); if (!userId) return;
     const l = await ownLine(userId, req.params.id); if (!l) return fail(reply, 404, 'not_found');
-    const parsed = parseLine(req.body.text);
+    const { parsed, raw } = await readLine(req.body, l.date);
     if (!parsed.ok) return reply.code(400).send({ error: 'unclear', message: 'Some parts of the line are unclear.', errors: parsed.errors });
     await q(`update public.trade_plan_lines set raw_text = $2, parsed = $3, decision = 'edited', keep_reason = null, decided_at = now(), updated_at = now() where id = $1`,
-      [l.id, req.body.text, JSON.stringify(parsed)]);
+      [l.id, raw, JSON.stringify(parsed)]);
     await q(`update public.insight_events set action = 'edited' where line_id = $1 and action is null`, [l.id]);
     const all = await recheck(userId, l.date, Number(l.plan_id));
     return ok(reply, { line: all.find((x) => Number(x.id) === Number(l.id)), lines: all });
@@ -199,15 +227,16 @@ export async function tradeCheckRoutes(app: App, deps: Deps) {
   });
 
   app.post('/desk/journal/:date', { schema: { ...s, summary: 'Log a trade that was not in the plan', params: z.object({ date: DAY }),
-    body: z.object({ text: z.string().trim().min(1).max(300), pnl: z.number().min(-1e9).max(1e9).nullable().optional() }) } }, async (req, reply) => {
+    body: z.object({ text: z.string().trim().min(1).max(300).optional(), line: FORM_LINE.optional(), pnl: z.number().min(-1e9).max(1e9).nullable().optional() })
+      .refine((b) => !!b.text !== !!b.line, 'Send a form line or a typed line') } }, async (req, reply) => {
     const userId = await gate(req, reply, req.params.date); if (!userId) return;
-    const parsed = parseLine(req.body.text);
+    const { parsed, raw } = await readLine({ text: req.body.text, line: req.body.line, input: 'form' }, req.params.date);
     // what was traded matters, not the plan fields: an instrument and a side are enough
-    const missing = parsed.errors.filter((e) => ['underlying', 'side', 'strike', 'text'].includes(e.field));
+    const missing = parsed.errors.filter((e) => ['underlying', 'kind', 'side', 'strike', 'text'].includes(e.field));
     if (missing.length) return reply.code(400).send({ error: 'unclear', message: 'Write the instrument and buy or sell.', errors: missing });
     const { rows: [n] } = await q('select count(*)::int as n from public.journal_trades where user_id = $1 and plan_date = $2', [userId, req.params.date]);
     if (n.n >= 50) return fail(reply, 400, 'too_many', 'Up to 50 journal trades a day.');
-    await q('insert into public.journal_trades (user_id, plan_date, raw_text, parsed, pnl) values ($1, $2, $3, $4, $5)', [userId, req.params.date, req.body.text, JSON.stringify(parsed), req.body.pnl ?? null]);
+    await q('insert into public.journal_trades (user_id, plan_date, raw_text, parsed, pnl) values ($1, $2, $3, $4, $5)', [userId, req.params.date, raw, JSON.stringify(parsed), req.body.pnl ?? null]);
     return ok(reply, await after(userId, req.params.date, await planId(userId, req.params.date)), 201);
   });
 
@@ -216,6 +245,16 @@ export async function tradeCheckRoutes(app: App, deps: Deps) {
     const { rows: [j] } = await q('delete from public.journal_trades where id = $1 and user_id = $2 returning plan_date::text as date', [req.params.id, userId]);
     if (!j) return fail(reply, 404, 'not_found');
     return ok(reply, await after(userId, j.date, await planId(userId, j.date)));
+  });
+
+  /** Today's loss limit: typed, the sum of the day's stop-losses (pre-filled), or the usual limit; null clears it. */
+  app.put('/desk/plans/:date/limit', { schema: { ...s, summary: 'Set the day\'s loss limit', params: z.object({ date: DAY }),
+    body: z.object({ amount: z.number().positive().max(1e9).nullable(), source: z.enum(['manual', 'sl_sum', 'usual']).default('manual') }) } }, async (req, reply) => {
+    const userId = await gate(req, reply, req.params.date); if (!userId) return;
+    const plan = (await planId(userId, req.params.date, true))!;
+    const { amount, source } = req.body;
+    await q('update public.trade_plans set daily_loss_limit = $2, limit_source = $3, limit_set_at = $4 where id = $1', [plan, amount, amount == null ? null : source, amount == null ? null : new Date()]);
+    return ok(reply, await after(userId, req.params.date, plan));
   });
 
   // ---------------------------------------------------------------- the trader's rules

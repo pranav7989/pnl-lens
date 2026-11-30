@@ -1,10 +1,10 @@
 /**
  * @file  packages/shared/src/plan/parse.ts
  * @area  Desk
- * @what  Trade Check plan-line parser (architecture doc §8): a strict grammar for Indian F&O and equity lines ("NIFTY 24300 CE buy 120, SL 90, target 170, 1 lot"): underlying, strike, CE / PE / FUT, buy / sell, entry, stop-loss, target, lots or quantity, optional time; anything unclear is returned as a field error to fix, never guessed.
+ * @what  Trade Check plan lines (architecture doc §8): validateLine() for the Desk's form (dropdowns and number boxes: instrument, type, strike, expiry, side, entry, stop-loss, target, lots or qty, time, note) and parseLine() for a typed line ("NIFTY 24300 CE buy 120, SL 90, target 170, 1 lot"); both give the same ParsedLine, with field errors to fix, never guesses.
  */
 export type LineKind = 'CE' | 'PE' | 'FUT' | 'EQ';
-export type LineField = 'underlying' | 'strike' | 'side' | 'entry' | 'sl' | 'target' | 'size' | 'time' | 'text';
+export type LineField = 'underlying' | 'kind' | 'strike' | 'expiry' | 'side' | 'entry' | 'sl' | 'target' | 'size' | 'time' | 'note' | 'text';
 export interface ParsedLine {
   underlying: string | null;
   kind: LineKind;
@@ -16,6 +16,8 @@ export interface ParsedLine {
   lots: number | null;
   qty: number | null;
   time: string | null;          // HH:MM IST, when the trader writes one
+  expiry?: string | null;       // the contract chosen in the form (YYYY-MM-DD); a typed line uses the nearest
+  note?: string | null;         // the trader's own idea, in their words
   errors: { field: LineField; message: string }[];
   ok: boolean;
 }
@@ -102,11 +104,17 @@ export function parseLine(text: string): ParsedLine {
     err('text', `Couldn't read "${t[i]}".`);
   }
 
-  if (!out.underlying) err('underlying', 'Write the instrument first, e.g. NIFTY.');
-  if ((out.kind === 'CE' || out.kind === 'PE') && out.strike == null) err('strike', 'Write the strike before CE or PE, e.g. 24300 CE.');
-  if (!out.side) err('side', 'Write buy or sell.');
-  if (out.entry == null) err('entry', 'Write the entry price after buy or sell.');
-  if (out.lots == null && out.qty == null) err('size', out.kind === 'EQ' ? 'Write the quantity, e.g. qty 10.' : 'Write the lots, e.g. 1 lot.');
+  return finish(out);
+}
+
+/** The checks every line gets, typed or from the form. */
+function finish(out: ParsedLine): ParsedLine {
+  const err = (field: LineField, message: string) => { if (!out.errors.some((e) => e.field === field)) out.errors.push({ field, message }); };
+  if (!out.underlying) err('underlying', 'Choose the instrument.');
+  if ((out.kind === 'CE' || out.kind === 'PE') && out.strike == null) err('strike', 'Write the strike, e.g. 24300.');
+  if (!out.side) err('side', 'Choose buy or sell.');
+  if (out.entry == null) err('entry', 'Write the entry price.');
+  if (out.lots == null && out.qty == null) err('size', out.kind === 'EQ' ? 'Write the quantity, e.g. 10.' : 'Write the lots, e.g. 1.');
   if (out.lots != null && (!Number.isInteger(out.lots) || out.lots <= 0)) err('size', 'Lots must be a whole number.');
   if (out.qty != null && out.qty <= 0) err('size', 'Quantity must be more than 0.');
   if (out.entry != null && out.sl != null && out.side) {
@@ -121,9 +129,62 @@ export function parseLine(text: string): ParsedLine {
   return out;
 }
 
+/** What the Desk's form sends: dropdown values and the numbers as typed (strings or numbers; empty = not given). */
+export interface LineFields {
+  underlying?: string | null; kind?: string | null; strike?: unknown; expiry?: string | null; side?: string | null;
+  entry?: unknown; sl?: unknown; target?: unknown; lots?: unknown; qty?: unknown; time?: string | null; note?: string | null;
+}
+const KINDS = ['CE', 'PE', 'FUT', 'EQ'] as const;
+
+/** The form's fields -> a ParsedLine (same checks as a typed line). `expiries` = the contracts open for the instrument, when known. */
+export function validateLine(f: LineFields, opts: { expiries?: string[] } = {}): ParsedLine {
+  const out: ParsedLine = { underlying: null, kind: 'EQ', strike: null, side: null, entry: null, sl: null, target: null, lots: null, qty: null, time: null,
+    expiry: null, note: null, errors: [], ok: false };
+  const err = (field: LineField, message: string) => { if (!out.errors.some((e) => e.field === field)) out.errors.push({ field, message }); };
+  const num = (v: unknown, field: LineField, label: string) => {
+    if (v == null || String(v).trim() === '') return null;
+    const n = Number(String(v).replace(/[,₹\s]/g, ''));
+    if (!Number.isFinite(n) || n <= 0) { err(field, `${label} must be a number above 0.`); return null; }
+    return n;
+  };
+  const u = String(f.underlying ?? '').trim().toUpperCase();
+  if (u && !/^[A-Z][A-Z0-9&-]{0,19}$/.test(u)) err('underlying', 'Use the instrument\'s symbol, e.g. NIFTY or RELIANCE.');
+  else out.underlying = u || null;
+  const k = String(f.kind ?? '').toUpperCase();
+  if ((KINDS as readonly string[]).includes(k)) out.kind = k as LineKind; else err('kind', 'Choose call, put, future or equity.');
+  out.side = f.side === 'buy' || f.side === 'sell' ? f.side : null;
+  out.strike = out.kind === 'CE' || out.kind === 'PE' ? num(f.strike, 'strike', 'The strike') : null;
+  out.entry = num(f.entry, 'entry', 'The entry');
+  out.sl = num(f.sl, 'sl', 'The stop-loss');
+  out.target = num(f.target, 'target', 'The target');
+  if (out.kind === 'EQ') out.qty = num(f.qty, 'size', 'The quantity');
+  else out.lots = num(f.lots, 'size', 'The lots');
+  if (out.kind !== 'EQ' && f.expiry) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.expiry) || (opts.expiries && !opts.expiries.includes(f.expiry))) err('expiry', 'Choose one of the open expiries.');
+    else out.expiry = f.expiry;
+  }
+  if (f.time) {
+    if (/^([01]\d|2[0-3]):[0-5]\d$/.test(f.time)) out.time = f.time; else err('time', 'Use a time like 10:30.');
+  }
+  const note = String(f.note ?? '').trim();
+  if (note.length > 200) err('note', 'Keep the note under 200 characters.'); else out.note = note || null;
+  return finish(out);
+}
+
 /** The line written back in a standard form (shown under the input while typing). */
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "1 Dec" for an expiry date */
+export const expiryLabel = (iso: string) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)) - 1]}`;
+/** The instrument as the table shows it: "NIFTY 24300 CE · 1 Dec", "BANKNIFTY FUT · 30 Dec", "RELIANCE" */
+export function instrumentLabel(p: ParsedLine): string {
+  const inst = p.kind === 'EQ' ? `${p.underlying}` : p.kind === 'FUT' ? `${p.underlying} FUT` : `${p.underlying} ${p.strike} ${p.kind}`;
+  return p.expiry && p.kind !== 'EQ' ? `${inst} · ${expiryLabel(p.expiry)}` : inst;
+}
+
+/** The line written back in a standard form. */
 export function formatLine(p: ParsedLine): string {
   const inst = p.kind === 'EQ' ? p.underlying : p.kind === 'FUT' ? `${p.underlying} FUT` : `${p.underlying} ${p.strike} ${p.kind}`;
   const size = p.lots != null ? `${p.lots} lot${p.lots === 1 ? '' : 's'}` : p.qty != null ? `qty ${p.qty}` : '';
-  return [inst, p.side, p.entry, p.sl != null ? `SL ${p.sl}` : '', p.target != null ? `target ${p.target}` : '', size, p.time ? `at ${p.time}` : ''].filter((x) => x !== '' && x != null).join(' · ');
+  return [inst, p.expiry ? `exp ${expiryLabel(p.expiry)}` : '', p.side, p.entry, p.sl != null ? `SL ${p.sl}` : '', p.target != null ? `target ${p.target}` : '', size,
+    p.time ? `at ${p.time}` : ''].filter((x) => x !== '' && x != null).join(' · ');
 }

@@ -39,6 +39,12 @@ export interface CheckContext {
   others: DayLine[];
   /** the day so far, from the trader's journal (phase 3): trades not in the plan and losses before this line; null = unknown */
   journal?: { trades: number; losses: number } | null;
+  /** the trader's risk per trade (Desk settings); checked only when the day has at least one stop-loss */
+  riskPerTrade?: number | null;
+  /** today's loss limit (set on the Desk for the day); replaces the standing daily-loss rule when given */
+  dayLimit?: number | null;
+  /** true when at least one line of the day has a stop-loss */
+  daySl?: boolean;
   now?: Date;
 }
 export type ChipLevel = 'block' | 'caution' | 'strength' | 'info';
@@ -71,6 +77,10 @@ const hourOf = (hhmm: string) => Number(hhmm.slice(0, 2));
 export function lineExpiry(p: ParsedLine, ctx: Pick<CheckContext, 'date' | 'expiries'>): ExpiryFact | null {
   if (p.kind === 'EQ' || !p.underlying) return null;
   const exchange = BSE.has(p.underlying) ? 'BSE' : 'NSE';
+  if (p.expiry) {                                   // chosen in the form: that contract (kind from the calendar when known)
+    const known = ctx.expiries.find((e) => e.underlying === p.underlying && e.expiry === p.expiry);
+    return known ?? { underlying: p.underlying, exchange, expiry: p.expiry, kind: p.kind === 'FUT' ? 'monthly' : 'weekly' };
+  }
   return ctx.expiries
     .filter((e) => e.underlying === p.underlying && e.exchange === exchange && e.expiry >= ctx.date && (p.kind !== 'FUT' || e.kind === 'monthly'))
     .sort((a, b) => (a.expiry < b.expiry ? -1 : 1))[0] ?? null;
@@ -130,6 +140,7 @@ export function check(p: ParsedLine, ctx: CheckContext): CheckResult {
         break;
       }
       case 'max_daily_loss': {
+        if (ctx.dayLimit != null) break;                // today's own limit is checked below instead
         if (loss == null) { chips.push({ kind: 'info', level: 'info', key: 'info:add_stop_loss', text: TEXT.addStopLoss }); break; }
         const total = loss + ctx.others.reduce((s, o) => s + (o.lossAtSl ?? 0), 0);
         if (total > Number(r.params?.amount)) block(TEXT.plannedLoss(fmtMoney(total, currency)));
@@ -164,6 +175,14 @@ export function check(p: ParsedLine, ctx: CheckContext): CheckResult {
     }
   }
 
+  // risk per trade (only once the day has a stop-loss somewhere) and today's loss limit
+  if (ctx.riskPerTrade && ctx.daySl && loss != null && loss > ctx.riskPerTrade)
+    chips.push({ kind: 'rule', level: 'block', key: 'limit:risk_per_trade', text: TEXT.overRiskPerTrade(fmtMoney(ctx.riskPerTrade, currency), fmtMoney(loss, currency)) });
+  if (ctx.dayLimit != null && loss != null) {
+    const total = loss + ctx.others.reduce((s, o) => s + (o.lossAtSl ?? 0), 0);
+    if (total > ctx.dayLimit) chips.push({ kind: 'rule', level: 'block', key: 'limit:day', text: TEXT.overDayLimit(fmtMoney(ctx.dayLimit, currency), fmtMoney(total, currency)) });
+  }
+
   // the trader's own history on similar trades (at most 2; weak first)
   if (!prof) {
     chips.push({ kind: 'info', level: 'info', key: 'info:no_profile', text: TEXT.noProfile });
@@ -194,12 +213,15 @@ export interface CheckContextData {
   rules: TraderRule[];
   /** the trader's journal of the day: trades not in the plan, with when they were logged (phase 3) */
   journal?: { createdAt: string; pnl: number | null }[];
+  riskPerTrade?: number | null;
+  dayLimit?: number | null;
 }
 const SEGMENT_OF: Record<LineKind, DeskSegment> = { CE: 'options', PE: 'options', FUT: 'futures', EQ: 'eq_intraday' };
 
-export function contextFrom(d: CheckContextData, others: DayLine[] = [], now?: Date, journal: CheckContext['journal'] = null): CheckContext {
+export function contextFrom(d: CheckContextData, others: DayLine[] = [], now?: Date, journal: CheckContext['journal'] = null, daySl = false): CheckContext {
   return {
     date: d.date, time: d.time, expiries: d.expiries, profile: d.profile, rules: d.rules, others, now, journal,
+    riskPerTrade: d.riskPerTrade ?? null, dayLimit: d.dayLimit ?? null, daySl,
     lotSize: (u) => d.lots[u] ?? null,
     costs: (kind, u) => {
       const segment = SEGMENT_OF[kind], c = d.costs[segment]?.[BSE.has(u) ? 'BSE' : 'NSE'];
@@ -217,11 +239,12 @@ export interface DayLineInput { parsed: ParsedLine; removed: boolean; createdAt?
 export function checkDay<L extends DayLineInput>(lines: L[], d: CheckContextData, now?: Date): (CheckResult | null)[] {
   const before: DayLine[] = [];
   let lostBefore = 0;
+  const daySl = lines.some((l) => !l.removed && l.parsed.sl != null);
   return lines.map((l) => {
     if (l.removed) return null;
     const j = d.journal ? d.journal.filter((e) => !l.createdAt || e.createdAt < l.createdAt) : null;
     const journal = j ? { trades: j.length, losses: lostBefore + j.filter((e) => (e.pnl ?? 0) < 0).length } : null;
-    const r = check(l.parsed, contextFrom(d, [...before], now, journal));
+    const r = check(l.parsed, contextFrom(d, [...before], now, journal, daySl));
     before.push({ lossAtSl: r.loss_at_sl });
     if (l.lost) lostBefore++;
     return r;

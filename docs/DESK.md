@@ -127,7 +127,7 @@ Built from the owner's architecture doc ("Trade Check: personalised trade plans 
    - **When:** the API asks for one whenever a report is saved, gets files, or is deleted. A nightly catch-up (02:30 IST and at start-up) covers anything missed.
    - **Input:** the trades of all live reports in the trader's main currency, read through `profile_source_trades()`. A trade in two reports counts once.
    - **Versioning:** a new version is written and switched in one transaction. Two versions are kept.
-4. **Watch-outs** (`GET /desk/profile`; needs an active plan and a live report):
+4. **Watch-outs** (`GET /desk/profile`; needs an active plan and a live report; since PR 8 they come from the latest report, see below):
    - up to 3 lines, weak habits first and one strength when there is one;
    - the same habit is never shown twice (narrower/broader segments, or the very same trades);
    - every line states its sample and period, e.g. "Your history: option buys on expiry day · 12 expiries · 3 profitable · −₹18,420 (Apr–Sep 2026)";
@@ -211,6 +211,37 @@ Plan vs actual also reaches the report, as the doc asks ("feeds the 30-day plan 
 
   They are marked "from your Desk", and the met/measured count includes them.
 
+## The trade plan form, today's loss limit and watch-outs from the report (PR 8, migration 0038)
+After testing, the owner asked (30 Nov) for a form instead of a typed line, a clear table, a "no plan" message, risk per trade checked only with a stop-loss, and a daily loss limit set per day. The owner also chose that watch-outs show the report's own traits and clusters.
+
+- **Form** (`components/desk/plan/PlanForm.tsx`):
+  - instrument (searchable list: the indices, then the instruments the trader traded, or any symbol);
+  - type (call / put / future / equity; an index starts as a call);
+  - strike; expiry (the open contracts from the expiry calendar, nearest first); buy / sell;
+  - entry, stop-loss, target; lots (with the lot size) or qty; an optional time and note.
+  - `validateLine()` (shared with the API) checks the fields and shows errors under each one.
+  - A live preview shows qty, risk at SL, reward at target, R:R and the chips.
+
+  The same form, shorter, logs a trade not in the plan.
+- **Table** (`PlanTable.tsx`):
+  - columns: # · instrument (with the expiry) · side · entry · SL · target · qty · risk at SL · R:R · checks (✕ / ! / ✓ counts; the row opens to show them) · status · ⋯ (Edit, Mark taken, Mark not taken, Keep anyway, Remove);
+  - footer: trades planned, and the planned loss at SL against today's limit;
+  - when there is no plan: **"No trade plan added for today."** It also appears as a banner on a trading day from 09:00 IST.
+- **Day bar** (`DayLimit.tsx`):
+  - **today's loss limit**, pre-filled with the **sum of the planned trades' losses at their stop-losses** (charges included) for the trader to **Confirm**, or typed, or "Use my usual ₹X". It is saved for the day (`trade_plans.daily_loss_limit`, `limit_source`, `limit_set_at`);
+  - risk per trade (Desk settings);
+  - a meter of planned loss against the limit.
+- **Checks** (`plan/check.ts`):
+  - **risk per trade** flags a trade whose loss at SL is over it, **only when at least one trade of the day has a stop-loss**. Until then the table says "Add a stop-loss to at least one trade to check your risk per trade.";
+  - **today's limit** flags the running planned loss over it, and replaces the standing daily-loss rule for that day so the same limit is never shown twice.
+- **Watch-outs** (`plan/watchouts.ts`, `GET /desk/profile`): from the trader's **latest live report**, in its own words:
+  - the 2 strongest behavioural traits;
+  - the costliest cluster pattern (and a winning one when the report has one);
+  - one "What's working" strength;
+  - a link to the report.
+
+  The Trade Check profile still powers the checks on each trade.
+
 ## Build (web P0)
 | PR | Contents | State |
 |---|---|---|
@@ -221,6 +252,7 @@ Plan vs actual also reaches the report, as the doc asks ("feeds the 30-day plan 
 | 5 | Trade Check phase 3: taken / not taken with results, trades not in the plan, tradebook auto-match, plan vs actual tiles | built |
 | 6 | Plan vs actual in the report's Progress tab; the 30-day check-up scores "written plan" and "no unplanned trades" from the Desk | built |
 | 7 | User manual: "The Desk" section (both editions), plan vs actual and the Desk-scored check-up rules in the Progress section, glossary and FAQ | built |
+| 8 | The plan as a form and a table, today's loss limit (sum of stop-losses to confirm), risk per trade with an SL, "No trade plan added for today.", watch-outs from the report | built |
 | later | Doc phase 4 (voice, cohort opt-in 50+), phase 5 (learn) | |
 
 Tests:

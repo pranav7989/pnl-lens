@@ -1,7 +1,7 @@
 /**
  * @file  packages/db/test/db/desk.test.ts
  * @area  Tests
- * @what  Desk reference data (0033): seeded rate sets (1 Apr 2026 for every segment and exchange plus the earlier F&O STT), default brokerage plans, calendar and 2026 NSE holidays; grants (app edits reference rows, never deletes rates; worker read-only); desk settings per user, cleared on account deletion, in the data export; events and headlines (0034): events are never deleted, their history is append-only, the worker has no access; Trade Check plans and rules (0036): a kept line needs a reason, the app never deletes, export and account deletion; actuals (0037): outcomes, journal trades and day scores in the export and gone with the account.
+ * @what  Desk reference data (0033): seeded rate sets (1 Apr 2026 for every segment and exchange plus the earlier F&O STT), default brokerage plans, calendar and 2026 NSE holidays; grants (app edits reference rows, never deletes rates; worker read-only); desk settings per user, cleared on account deletion, in the data export; events and headlines (0034): events are never deleted, their history is append-only, the worker has no access; Trade Check plans and rules (0036): a kept line needs a reason, the app never deletes, export and account deletion; actuals (0037): outcomes, journal trades and day scores in the export and gone with the account; today's loss limit (0038) checked and exported.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { testDbAvailable, freshDb, makeUser, asRole, expectPgError, type TestDb } from './harness.js';
@@ -110,5 +110,16 @@ describe.skipIf(!ok)('desk reference data (0033)', () => {
     await q('select delete_account($1)', [u]);
     for (const tbl of ['plan_outcomes', 'journal_trades', 'plan_day_scores'])
       expect(await q(`select count(*)::int n from ${tbl} where user_id = $1`, [u]), tbl).toEqual([{ n: 0 }]);
+  });
+
+  it('0038: today\'s loss limit: positive, a known source, in the export', async () => {
+    const u = await makeUser(t);
+    const [p] = await asRole(t, 'lens_app', `insert into trade_plans (user_id, plan_date) values ($1, '2026-11-30') returning id`, [u]);
+    await expectPgError(asRole(t, 'lens_app', `update trade_plans set daily_loss_limit = -1 where id = $1`, [p.id]), '23514');
+    await expectPgError(asRole(t, 'lens_app', `update trade_plans set limit_source = 'guess' where id = $1`, [p.id]), '23514');
+    await asRole(t, 'lens_app', `update trade_plans set daily_loss_limit = 6450, limit_source = 'sl_sum', limit_set_at = now() where id = $1`, [p.id]);
+    const req = (await q(`insert into data_requests (user_id, kind, status) values ($1, 'export', 'processing') returning id`, [u]))[0].id;
+    const [row] = await asRole(t, 'lens_worker', 'select public.export_user_data($1) as d', [req]);
+    expect(row.d.trade_plans[0]).toMatchObject({ date: '2026-11-30', daily_loss_limit: 6450, limit_source: 'sl_sum' });
   });
 });

@@ -116,7 +116,7 @@ export default function DeskCalculator({ config, settings, signedIn, today = nul
       </div>
 
       {profile && <DeskWatchouts data={profile} />}
-      {tradePlan && <DeskPlan initial={tradePlan} />}
+      {tradePlan && <DeskPlan initial={tradePlan} tradingDay={(() => { const eq = config.calendar.find((c) => c.segment === 'equity' && c.exchange === 'NSE'); return !!eq && !eq.is_holiday; })()} />}
       {today ? <DeskToday initial={today} /> : !signedIn && (
         <p className="panel muted small desk-guest" data-desk-guest><Link className="link" href="/login?next=/desk">Sign in</Link> to see today&apos;s scheduled events and overnight headlines.</p>
       )}

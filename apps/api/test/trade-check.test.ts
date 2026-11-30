@@ -1,7 +1,7 @@
 /**
  * @file  apps/api/test/trade-check.test.ts
  * @area  Tests
- * @what  Trade Check phase 2 API on a real database: plan + report gate, context, suggestions (accept once, dismiss, never again), a typed line checked and stored (rule ✕ + history !), the browser's check() on the same context gives the stored result, unclear lines refused with the fields, rules re-checked over the day, remove / keep (reason required) / edit, per-trader isolation, checklist, chips logged, the check time, and actuals (taken or not with the result, trades not in the plan, the day's score and last 30 days, stop after N losses).
+ * @what  Trade Check phase 2 API on a real database: plan + report gate, context, suggestions (accept once, dismiss, never again), a typed line checked and stored (rule ✕ + history !), the browser's check() on the same context gives the stored result, unclear lines refused with the fields, rules re-checked over the day, remove / keep (reason required) / edit, per-trader isolation, checklist, chips logged, the check time, actuals (taken or not with the result, trades not in the plan, the day's score and last 30 days, stop after N losses), and the form (structured lines, today's loss limit pre-filled with the sum of stop-losses, risk per trade).
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { testDbAvailable, makeUser, givePlan, readyAnalysis, golden } from '@pnl-lens/db/testing';
@@ -170,5 +170,46 @@ describe.skipIf(!ok)('trade check', () => {
     expect(r.score).toMatchObject({ off_plan: 0, off_plan_pnl: 0 });
     const other = await trader();
     expect((await call(other, 'PATCH', `/desk/lines/${a.id}/outcome`, { taken: true, pnl: 1 })).statusCode).toBe(404);
+  });
+
+  it('the form: structured lines, today\'s loss limit (sum of stop-losses to confirm), risk per trade, context fields', async () => {
+    const u = await trader();
+    await x.t.admin.query('insert into desk_settings (user_id, risk_per_trade, max_daily_loss) values ($1, 3000, 6000)', [u]);
+    let ctx = (await call(u, 'GET', '/desk/context')).json();
+    expect(ctx.lines).toEqual([]);
+    expect(ctx).toMatchObject({ noPlanToday: 'No trade plan added for today.', riskPerTrade: 3000, limit: { amount: null, usual: 6000, slSum: 0, linesWithSl: 0 } });
+    expect(ctx.instruments.slice(0, 5)).toEqual(['NIFTY', 'BANKNIFTY', 'FINNIFTY', 'MIDCPNIFTY', 'SENSEX']);
+    const line = { underlying: 'NIFTY', kind: 'CE', strike: '24300', expiry: today(), side: 'buy', entry: '120', sl: '', target: '170', lots: '1' };
+    const bad = await call(u, 'POST', `/desk/plans/${today()}/lines`, { line: { ...line, strike: '' } });
+    expect([bad.statusCode, bad.json().errors.map((e: any) => e.field)]).toEqual([400, ['strike']]);
+    expect((await call(u, 'POST', `/desk/plans/${today()}/lines`, { line: { ...line, expiry: '2030-01-01' } })).json().errors.map((e: any) => e.field)).toEqual(['expiry']);
+    // no stop-loss anywhere yet: risk per trade is not checked
+    const a = (await call(u, 'POST', `/desk/plans/${today()}/lines`, { line })).json().line;
+    expect(a.raw_text).toMatch(/^NIFTY 24300 CE · exp \d+ \w{3} · buy · 120 · target 170 · 1 lot$/);
+    expect(a.parsed).toMatchObject({ expiry: today(), sl: null });
+    expect(a.check_result.chips.map((c: any) => c.key)).not.toContain('limit:risk_per_trade');
+    // a line with an SL big enough to break the risk per trade
+    const b = (await call(u, 'POST', `/desk/plans/${today()}/lines`, { line: { ...line, strike: '24400', sl: '60', lots: '1' } })).json().line;      // 60 x 65 = 3,900 + charges
+    expect(b.check_result.chips.find((c: any) => c.key === 'limit:risk_per_trade').text).toMatch(/^Over your risk per trade ₹3,000 · this trade risks ₹3,9\d\d at its stop-loss$/);
+    ctx = (await call(u, 'GET', '/desk/context')).json();
+    expect(ctx.limit.linesWithSl).toBe(1);
+    const rawSum = ctx.limit.slSum, slSum = Math.ceil(rawSum);   // the pre-fill rounds up
+    expect(slSum).toBeGreaterThan(3900);
+    // confirm the pre-filled sum, then add one more trade: over today's limit
+    const set = (await call(u, 'PUT', `/desk/plans/${today()}/limit`, { amount: slSum, source: 'sl_sum' })).json();
+    expect(set.lines).toHaveLength(2);
+    expect(set.lines.flatMap((l: any) => l.check_result.chips.map((c: any) => c.key))).not.toContain('limit:day');   // confirming the sum is never "over"
+    ctx = (await call(u, 'GET', '/desk/context')).json();
+    expect(ctx.limit).toMatchObject({ amount: slSum, source: 'sl_sum' });
+    expect(ctx.context.dayLimit).toBe(slSum);
+    const c = (await call(u, 'POST', `/desk/plans/${today()}/lines`, { line: { ...line, strike: '24500', sl: '110' } })).json().line;
+    expect(c.check_result.chips.map((x: any) => x.text)).toContain(`Over today's loss limit ₹${slSum.toLocaleString('en-IN')} · planned loss at stop-loss ₹${Math.round(rawSum + c.check_result.loss_at_sl).toLocaleString('en-IN')}`);
+    // edit by form; journal by form
+    const ed = (await call(u, 'PATCH', `/desk/lines/${a.id}`, { line: { ...line, sl: '100' } })).json().line;
+    expect([ed.decision, ed.parsed.sl]).toEqual(['edited', 100]);
+    const j = (await call(u, 'POST', `/desk/journal/${today()}`, { line: { underlying: 'BANKNIFTY', kind: 'PE', strike: '52000', side: 'buy', lots: '1' }, pnl: -900 })).json();
+    expect(j.journal[0]).toMatchObject({ pnl: -900, parsed: { underlying: 'BANKNIFTY', kind: 'PE', strike: 52000 } });
+    expect((await call(u, 'PUT', `/desk/plans/${today()}/limit`, { amount: null })).json().lines).toHaveLength(3);
+    expect((await call(u, 'GET', '/desk/context')).json().limit.amount).toBeNull();
   });
 });

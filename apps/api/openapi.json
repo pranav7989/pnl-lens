@@ -3046,7 +3046,7 @@
     },
     "/api/v1/desk/profile": {
       "get": {
-        "summary": "My Trade Check profile and watch-outs (active plan and a report)",
+        "summary": "My watch-outs from my latest report (active plan and a report)",
         "tags": [
           "desk"
         ],
@@ -3770,18 +3770,134 @@
                     "minLength": 1,
                     "maxLength": 300
                   },
+                  "line": {
+                    "type": "object",
+                    "properties": {
+                      "underlying": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "CE",
+                          "PE",
+                          "FUT",
+                          "EQ"
+                        ]
+                      },
+                      "strike": {
+                        "nullable": true,
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      "expiry": {
+                        "nullable": true,
+                        "type": "string",
+                        "maxLength": 10
+                      },
+                      "side": {
+                        "nullable": true,
+                        "type": "string",
+                        "enum": [
+                          "buy",
+                          "sell"
+                        ]
+                      },
+                      "entry": {
+                        "nullable": true,
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      "sl": {
+                        "nullable": true,
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      "target": {
+                        "nullable": true,
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      "lots": {
+                        "nullable": true,
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      "qty": {
+                        "nullable": true,
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      "time": {
+                        "nullable": true,
+                        "type": "string",
+                        "maxLength": 5
+                      },
+                      "note": {
+                        "nullable": true,
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "underlying",
+                      "kind",
+                      "side"
+                    ]
+                  },
                   "input": {
-                    "default": "typed",
+                    "default": "form",
                     "type": "string",
                     "enum": [
                       "typed",
-                      "voice"
+                      "voice",
+                      "form"
                     ]
                   }
-                },
-                "required": [
-                  "text"
-                ]
+                }
               }
             }
           }
@@ -3826,11 +3942,135 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 300
+                  },
+                  "line": {
+                    "type": "object",
+                    "properties": {
+                      "underlying": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "CE",
+                          "PE",
+                          "FUT",
+                          "EQ"
+                        ]
+                      },
+                      "strike": {
+                        "nullable": true,
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      "expiry": {
+                        "nullable": true,
+                        "type": "string",
+                        "maxLength": 10
+                      },
+                      "side": {
+                        "nullable": true,
+                        "type": "string",
+                        "enum": [
+                          "buy",
+                          "sell"
+                        ]
+                      },
+                      "entry": {
+                        "nullable": true,
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      "sl": {
+                        "nullable": true,
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      "target": {
+                        "nullable": true,
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      "lots": {
+                        "nullable": true,
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      "qty": {
+                        "nullable": true,
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      "time": {
+                        "nullable": true,
+                        "type": "string",
+                        "maxLength": 5
+                      },
+                      "note": {
+                        "nullable": true,
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "underlying",
+                      "kind",
+                      "side"
+                    ]
+                  },
+                  "input": {
+                    "default": "form",
+                    "type": "string",
+                    "enum": [
+                      "typed",
+                      "voice",
+                      "form"
+                    ]
                   }
-                },
-                "required": [
-                  "text"
-                ]
+                }
               }
             }
           }
@@ -3991,16 +4231,131 @@
                     "minLength": 1,
                     "maxLength": 300
                   },
+                  "line": {
+                    "type": "object",
+                    "properties": {
+                      "underlying": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "CE",
+                          "PE",
+                          "FUT",
+                          "EQ"
+                        ]
+                      },
+                      "strike": {
+                        "nullable": true,
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      "expiry": {
+                        "nullable": true,
+                        "type": "string",
+                        "maxLength": 10
+                      },
+                      "side": {
+                        "nullable": true,
+                        "type": "string",
+                        "enum": [
+                          "buy",
+                          "sell"
+                        ]
+                      },
+                      "entry": {
+                        "nullable": true,
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      "sl": {
+                        "nullable": true,
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      "target": {
+                        "nullable": true,
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      "lots": {
+                        "nullable": true,
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      "qty": {
+                        "nullable": true,
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      "time": {
+                        "nullable": true,
+                        "type": "string",
+                        "maxLength": 5
+                      },
+                      "note": {
+                        "nullable": true,
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "underlying",
+                      "kind",
+                      "side"
+                    ]
+                  },
                   "pnl": {
                     "nullable": true,
                     "type": "number",
                     "minimum": -1000000000,
                     "maximum": 1000000000
                   }
-                },
-                "required": [
-                  "text"
-                ]
+                }
               }
             }
           }
@@ -4044,6 +4399,66 @@
             },
             "in": "path",
             "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/desk/plans/{date}/limit": {
+      "put": {
+        "summary": "Set the day's loss limit",
+        "tags": [
+          "desk"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 1000000000
+                  },
+                  "source": {
+                    "default": "manual",
+                    "type": "string",
+                    "enum": [
+                      "manual",
+                      "sl_sum",
+                      "usual"
+                    ]
+                  }
+                },
+                "required": [
+                  "amount"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "in": "path",
+            "name": "date",
             "required": true
           }
         ],
