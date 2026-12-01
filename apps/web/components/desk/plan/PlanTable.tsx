@@ -4,7 +4,7 @@
  * @what  Today's plan as a table (owner request, 30 Nov): instrument, side, entry, SL, target, qty, risk at SL, R:R, checks (✕ / ! / ✓ counts; the row opens to show them), status (planned, taken with the result, not taken, from your tradebook) and a ⋯ menu (Edit, Mark taken, Mark not taken, Keep anyway with a reason, Remove); "No trade plan added for today." when empty; removed rows tucked away.
  */
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { instrumentLabel } from '@pnl-lens/shared/plan/parse';
 import { outcomeOf } from '@pnl-lens/shared/plan/actuals';
@@ -18,14 +18,22 @@ export default function PlanTable({ d, busy, onEdit, onDecide, onOutcome }: {
   onDecide: (id: number, decision: 'removed' | 'kept', reason?: string) => Promise<void>; onOutcome: (id: number, taken: boolean | null, pnl?: number | null) => Promise<void>;
 }) {
   const [open, setOpen] = useState<Set<number>>(new Set());
-  // the row menu is drawn in <body> at fixed coordinates under its button, so no row or opened details can cover it
-  const [menuAt, setMenuAt] = useState<{ id: number; top: number; right: number } | null>(null);
+  // the row menu is drawn in <body> at fixed coordinates under its button, so no row or opened details can cover it;
+  // near the bottom of the window it opens above the button instead
+  const [menuAt, setMenuAt] = useState<{ id: number; top: number; above: number; right: number } | null>(null);
+  const menuRef = useRef<HTMLUListElement>(null);
   const menu = menuAt?.id ?? null;
   const setMenu = (id: number | null, el?: HTMLElement) => {
     if (id == null || !el) { setMenuAt(null); return; }
     const r = el.getBoundingClientRect();
-    setMenuAt({ id, top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) });
+    setMenuAt({ id, top: r.bottom + 4, above: r.top - 4, right: Math.max(8, window.innerWidth - r.right) });
   };
+  useLayoutEffect(() => {
+    const ul = menuRef.current;
+    if (!menuAt || !ul) return;
+    const h = ul.offsetHeight;
+    ul.style.top = `${menuAt.top + h <= window.innerHeight - 8 ? menuAt.top : Math.max(8, menuAt.above - h)}px`;
+  }, [menuAt]);
   useEffect(() => {
     if (!menuAt) return;
     const close = () => setMenuAt(null);
@@ -73,7 +81,7 @@ export default function PlanTable({ d, busy, onEdit, onDecide, onOutcome }: {
                       <>
                         <button type="button" className="tc-menu-btn" aria-label="Actions" aria-haspopup="menu" aria-expanded={menu === l.id} onClick={(e) => setMenu(menu === l.id ? null : l.id, e.currentTarget)}>⋯</button>
                         {menu === l.id && createPortal(
-                          <ul className="tc-menu" role="menu" style={{ top: menuAt!.top, right: menuAt!.right }} onMouseLeave={() => setMenu(null)}>
+                          <ul ref={menuRef} className="tc-menu" role="menu" style={{ top: menuAt!.top, right: menuAt!.right }} onMouseLeave={() => setMenu(null)}>
                             <li><button role="menuitem" type="button" onClick={() => { setMenu(null); onEdit(l); }}>Edit</button></li>
                             {o.from !== 'tradebook' && <li><button role="menuitem" type="button" onClick={() => { setMenu(null); setEditor({ id: l.id, kind: 'taken', value: o.pnl != null ? String(o.pnl) : '' }); setOpen((s) => new Set(s).add(l.id)); }}>{o.taken ? 'Change result' : 'Mark taken'}</button></li>}
                             {o.from !== 'tradebook' && o.taken !== false && <li><button role="menuitem" type="button" disabled={busy} onClick={() => { setMenu(null); onOutcome(l.id, false); }}>Mark not taken</button></li>}
