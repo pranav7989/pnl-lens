@@ -16,6 +16,7 @@ Everything the code can do is built and tested (`docs/BACKEND_V2_PLAN.md`, Phase
 | A8 | First owner account promoted | `DEPLOYMENT_VM.md` §9 |
 | A9 | `ALERT_EMAIL` set; trigger one test alert by stopping the api for 6 minutes (`dc stop api`), then start it and confirm the "recovered" mail | `docs/RUNBOOK.md` |
 | A10 | First backup run by hand, then a restore drill on a throwaway Droplet | `RUNBOOK.md`, `docs/RESTORE_DRILL.md` |
+| A12 | Desk headlines from **PIB**: email PIB asking them to allow our server (User-Agent `PnLLens/1.0 (+https://pnllens.com; desk headlines)` and the Droplet's IP) to read the public releases RSS, and for the stable **English** feed address. Once they reply: `NEWS_PROVIDER=pib` (and `PIB_RSS_URL` if they give another address). Until then the card says "Headlines unavailable" (or set `off`) | `docs/DESK.md` "Headlines from PIB" |
 | A11 | Landing footer: replace `[Company legal name]` and `[Registered address]`, and add the policy page links once the lawyer-approved texts are published | `LEGAL` in `apps/web/components/landing/Landing.tsx` |
 
 ## B. Engineering items with a date
@@ -27,6 +28,8 @@ Everything the code can do is built and tested (`docs/BACKEND_V2_PLAN.md`, Phase
 | B3 | Confirm DigitalOcean encrypts the Droplet disk at rest, or attach an encrypted Volume for `DOCKER_DATA_ROOT`. The privacy policy may say "encrypted disk" only if true | before launch |
 
 ## C. Legal (lawyer review before publishing)
+
+- [ ] Desk headlines: showing PIB release titles with "PIB, Government of India" and a link back, under PIB's copyright policy (reproduction free of charge, accurate, source acknowledged).
 
 The drafts are in `docs/legal/`. The factual basis written from the code is `docs/PRIVACY_NOTES.md` (its **LAWYER** items).
 

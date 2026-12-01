@@ -5,12 +5,14 @@
  */
 /**
  * News only (spec R2): a headline is a title, its source, a link and a time. Nothing else is stored or shown, so a
- * provider's summary, body or sentiment is dropped here. The real provider is chosen by the owner later
- * (NEWS_PROVIDER); until then `fake` serves sample items in development and `off` shows "not connected".
+ * provider's summary, body or sentiment is dropped here. The provider is set by NEWS_PROVIDER: `pib` (the owner's
+ * choice, 1 Dec 2026: PIB releases, providers/pib.ts), `fake` for development samples, or `off` ("not connected").
  */
 export interface NewsItem { title: string; source: string; url: string; publishedAt: string | Date; category?: string | null }
 export interface CleanHeadline { title: string; titleKey: string; source: string; url: string; publishedAt: Date; category: string | null }
 export interface NewsProvider { name: string; fetch(since: Date, now: Date): Promise<NewsItem[]> }
+
+import { pibProvider } from './pib';
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'", nbsp: ' ' };
 const plain = (s: unknown, max: number) => String(s ?? '')
@@ -47,6 +49,10 @@ export const fakeNews: NewsProvider = {
   },
 };
 
-export function newsProvider(name: string | undefined): NewsProvider | null {
-  return (name || 'off').trim().toLowerCase() === 'fake' ? fakeNews : null;
+/** NEWS_PROVIDER: off (default) | fake (development samples) | pib (Press Information Bureau releases; PIB_RSS_URL to override the feed). */
+export function newsProvider(name: string | undefined, env: Record<string, string | undefined> = {}): NewsProvider | null {
+  const n = (name || 'off').trim().toLowerCase();
+  if (n === 'fake') return fakeNews;
+  if (n === 'pib') return pibProvider({ url: env.PIB_RSS_URL || undefined });
+  return null;
 }

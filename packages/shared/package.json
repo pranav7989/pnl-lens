@@ -44,6 +44,7 @@
     "./desk/session": "./src/desk/session.ts",
     "./providers/news": "./src/providers/news.ts",
     "./providers/events": "./src/providers/events.ts",
+    "./providers/pib": "./src/providers/pib.ts",
     "./features": "./src/features/build.ts",
     "./profile": "./src/profile/build.ts",
     "./profile/source": "./src/profile/source.ts",

@@ -261,7 +261,7 @@ def build(key):
 <h3>Charges, breakeven and position size</h3>
 <p>Open to everyone, even without an account. Pick the segment (intraday, delivery, futures, options, currency, commodity) and the exchange, type a buy price, a sell price and the quantity, and see every charge (brokerage, STT or CTT, exchange charges, GST, SEBI fee, stamp duty), the <b>points to breakeven</b> and the <b>net P&amp;L</b>. Add your average slippage to see both numbers again “with your slippage”. Type a stop-loss and your risk per trade for the <b>largest position</b> that stays within it, in whole lots for F&amp;O (“Your risk rule allows less than 1 lot at this stop-loss” when even one lot is too much). Charge rates follow the official ones in force on the day; signed in, you can save your risk and slippage as defaults.</p>
 <h3>Scheduled events and overnight headlines</h3>
-<p>When signed in: today's events in time order (market open and close, holidays, index expiries from the exchange calendar, and economic events) tagged HIGH, MED or EXPIRY on a timeline of the session; and up to six headlines since the last close, as titles with their source and time that open the publisher's page in a new tab. Headlines are news only: no summaries or opinions.</p>
+<p>When signed in: today's events in time order (market open and close, holidays, index expiries from the exchange calendar, and economic events) tagged HIGH, MED or EXPIRY on a timeline of the session; and up to six headlines since the last close: official releases of the Press Information Bureau (Government of India) about the economy, markets and their regulators (RBI, SEBI, the Finance Ministry, GST, inflation and more), each with its time and a link to the release in a new tab. Headlines are news only: no summaries or opinions.</p>
 <h3>Your watch-outs</h3>
 <p>With an active plan and a report, the Desk shows what your latest report found, in the same words: your two strongest <b>behavioural traits</b> (for example “Moving the goalposts · 9 positions lost more than half their value before being closed.”), the <b>cluster that cost you most</b> (for example a type of option, a weekday or a premium range), and <b>what's working</b>. The header names the report and links to it; upload a newer statement to update it.</p>
 <h3>Trade plan for the day</h3>
@@ -328,7 +328,7 @@ def build(key):
 <dt>How you compare says “appears once 50 traders…”.</dt><dd>Comparisons start when enough traders in your group share their data. Until then the panel shows how many there are.</dd>
 {mk_faq}
 <dt>The Desk says “Upload a tradebook to see how lines like this went for you”.</dt><dd>Your watch-outs and history checks are being prepared after a new report (they appear within a minute), or your statements have no trade dates. A tradebook gives the most checks.</dd>
-<dt>The Desk says “Headlines are not connected yet”.</dt><dd>The news source is being set up. Scheduled events and everything else on the Desk work meanwhile.</dd>
+<dt>The Desk says “Headlines are not connected yet” or “Headlines unavailable”.</dt><dd>The headlines come from the Press Information Bureau; the feed is not connected yet or not answering. Scheduled events and everything else on the Desk work meanwhile.</dd>
 <dt>Can I download my report?</dt><dd>Reports are view-only. You can download your 30-day plan and your share card, and export all your data from Your data.</dd>
 <dt>Does PnL Lens give tips?</dt><dd>No. It only looks at trades you have already made. Nothing in it is investment advice.</dd>
 </dl>''')

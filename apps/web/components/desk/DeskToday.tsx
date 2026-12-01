@@ -1,7 +1,7 @@
 /**
  * @file  apps/web/components/desk/DeskToday.tsx
  * @area  Pages
- * @what  Desk cards for signed-in traders: Scheduled events (time, title, HIGH/MED/EXPIRY tag, the day's timeline with a now marker) and Overnight headlines (news only, links open in a new tab, "unavailable · last updated" when the feed is down); refreshed every 60 s.
+ * @what  Desk cards for signed-in traders: Scheduled events (time, title, HIGH/MED/EXPIRY tag, the day's timeline with a now marker) and Overnight headlines (news only, the source named (PIB, Government of India), links open in a new tab, "unavailable · last updated" when the feed is down); refreshed every 60 s.
  */
 'use client';
 import { useEffect, useState } from 'react';
@@ -12,7 +12,7 @@ export interface DeskTodayData {
   date: string; label: string; time: string;
   session: { state: string; label: string; note: string | null };
   events: { id: number; at: string | null; title: string; impact: Impact; category: string; country: string }[];
-  headlines: { state: 'ok' | 'unavailable' | 'off'; since: string; lastUpdated: string | null;
+  headlines: { state: 'ok' | 'unavailable' | 'off'; provider?: string | null; since: string; lastUpdated: string | null;
     items: { title: string; source: string; url: string; category: string | null; publishedAt: string }[] };
 }
 
@@ -68,7 +68,7 @@ export default function DeskToday({ initial }: { initial: DeskTodayData }) {
       </section>
 
       <section className="panel" aria-labelledby="desk-hl-h" data-desk-headlines>
-        <div className="rv-ph"><h3 id="desk-hl-h">Overnight headlines</h3><small><span className="desk-badge">News only · no views</span></small></div>
+        <div className="rv-ph"><h3 id="desk-hl-h">Overnight headlines</h3><small><span className="desk-badge">News only · no views{h.provider === 'pib' ? ' · Source: PIB, Government of India' : ''}</span></small></div>
         {h.state === 'off' ? <p className="muted small">Headlines are not connected yet.</p>
           : h.state === 'unavailable' && !h.items.length ? <p className="muted small" data-desk-headlines-down>Headlines unavailable{h.lastUpdated ? ` · last updated ${hhmm(h.lastUpdated)}` : ''}</p>
             : (

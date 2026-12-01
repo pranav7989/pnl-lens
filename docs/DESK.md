@@ -22,7 +22,7 @@ Every Desk view ends with: *Headlines and scheduled events only. Prices are ente
   - **charges only** (as in the mock: 1.11 points, ₹3,177.64);
   - **with your slippage**, when the trader types or saves one (2.71 points, ₹3,073.64).
 - **Navigation:** "Desk" is the first link. The other links are unchanged. Visitors get "Desk" next to "User manual".
-- **Headlines:** built behind a `NewsProvider` interface with a fake until the provider is chosen (PR 2).
+- **Headlines:** built behind a `NewsProvider` interface (PR 2); since 1 Dec 2026 the source is PIB (see "Headlines from PIB").
 - **Trade Check:** built from the owner's architecture document (PR 3).
 - **Access:**
   - the calculator is free, including for visitors;
@@ -242,6 +242,33 @@ After testing, the owner asked (30 Nov) for a form instead of a typed line, a cl
 
   The Trade Check profile still powers the checks on each trade.
 
+## Headlines from PIB (PR 9, owner decision 1 Dec 2026)
+The owner chose **only the Press Information Bureau (PIB, Government of India)** for the "Overnight headlines" card: free, official, Indian. Paid news APIs were compared (Mediastack $24.99/mo, Marketaux $29, GNews €49.99, NewsData $199.99) and not used.
+
+- **Terms:** PIB's copyright policy says material "may be reproduced free of charge … no need for any prior approval", provided it is **reproduced accurately**, not used in a misleading or derogatory context, and **the source is prominently acknowledged**; third-party material is excluded.
+  - We show only the release title, **"PIB, Government of India"**, the time and a link to the release on pib.gov.in.
+  - The card's badge reads "News only · no views · Source: PIB, Government of India".
+  - The feed's own "All rights reserved" line is boilerplate; the copyright policy is the grant. A lawyer item is on the go-live list.
+- **Access (open item):** PIB's CDN answered **403 "Access Denied"** to an honest program request on 1 Dec 2026; only a browser-looking request got the feed.
+  - **We do not disguise our server.** The provider sends `User-Agent: PnLLens/1.0 (+https://pnllens.com; desk headlines)`.
+  - After a 403 the job waits **30 minutes** (not 5) and the admin Desk tab shows "PIB refused access (HTTP 403); waiting for PIB to allow our server".
+  - **Owner action:** ask PIB to allow-list us (go-live A12).
+- **Feed** (`https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3`, overridable with `PIB_RSS_URL`):
+  - each item has only a title and a link (`PressReleaseIframePage.aspx?PRID=…`), with **no date**;
+  - the stored link is the release page `PressReleasePage.aspx?PRID=…`, so one release appears once;
+  - the time shown is **when we first saw the release** (polled every 5 minutes; the store keeps the first time).
+- **English only:** the "English" address returned **Hindi** titles in testing. Items whose titles are mostly Devanagari or Urdu are skipped, so the card stays empty rather than mixing languages. PIB should confirm the stable English feed.
+- **Market filter** (`PIB_MARKET_TERMS` in `packages/shared/src/providers/pib.ts`): only releases whose titles mention:
+  - RBI, SEBI, monetary policy;
+  - the Finance Ministry, the Budget, GST and taxes;
+  - inflation / CPI / WPI / IIP / GDP / PMI and jobs data;
+  - trade and FDI; crude, fuel and gold;
+  - banking, insurance, pensions, IFSC;
+  - disinvestment / PSUs / IPOs / exchanges;
+  - corporate affairs / IBC / CCI.
+
+  Everything else (culture, census, …) is left out.
+
 ## Build (web P0)
 | PR | Contents | State |
 |---|---|---|
@@ -253,6 +280,7 @@ After testing, the owner asked (30 Nov) for a form instead of a typed line, a cl
 | 6 | Plan vs actual in the report's Progress tab; the 30-day check-up scores "written plan" and "no unplanned trades" from the Desk | built |
 | 7 | User manual: "The Desk" section (both editions), plan vs actual and the Desk-scored check-up rules in the Progress section, glossary and FAQ | built |
 | 8 | The plan as a form and a table, today's loss limit (sum of stop-losses to confirm), risk per trade with an SL, "No trade plan added for today.", watch-outs from the report | built |
+| 9 | Headlines from PIB (honest fetch, English and market filter, first-seen time, source shown, 30-minute back-off on a refusal) | built; waits for PIB to allow our server |
 | later | Doc phase 4 (voice, cohort opt-in 50+), phase 5 (learn) | |
 
 Tests:

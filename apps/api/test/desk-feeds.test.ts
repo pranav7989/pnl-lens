@@ -1,13 +1,16 @@
 /**
  * @file  apps/api/test/desk-feeds.test.ts
  * @area  Tests
- * @what  Desk PR 2 on a real database: headlines (dedupe by link and by title within 6 h, 7-day retention, failing feed -> "unavailable"), events (create/update/hide/show with history, manual rows never overwritten), generated open/holiday/expiry rows, the expiry + lot-size copy from Market IQ, the calendar check alert, GET /desk/today and the admin events endpoints.
+ * @what  Desk PR 2 on a real database: headlines (dedupe by link and by title within 6 h, 7-day retention, failing feed -> "unavailable"), events (create/update/hide/show with history, manual rows never overwritten), generated open/holiday/expiry rows, the expiry + lot-size copy from Market IQ, the calendar check alert, GET /desk/today and the admin events endpoints; PIB releases (stored once with their first-seen time, a refusal recorded and backed off).
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { testDbAvailable, makeUser } from '@pnl-lens/db/testing';
 import type { NewsItem, NewsProvider } from '@pnl-lens/shared/providers/news';
 import type { EventItem, EventsProvider } from '@pnl-lens/shared/providers/events';
-import { syncHeadlines, syncEvents, syncGenerated, copyExpiries, checkCalendar, applyEvents, type DeskSyncDeps } from '../src/lib/desk-sync.js';
+import { syncHeadlines, syncEvents, syncGenerated, copyExpiries, checkCalendar, applyEvents, headlineInterval, type DeskSyncDeps } from '../src/lib/desk-sync.js';
+import { pibProvider, PIB_SOURCE } from '@pnl-lens/shared/providers/pib';
+import fs from 'node:fs';
+import path from 'node:path';
 import { testApp, as, type TestApp } from './helpers.js';
 
 const ok = await testDbAvailable();
@@ -163,5 +166,23 @@ describe.skipIf(!ok)('desk feeds', () => {
     expect((await post(support, '/admin/desk/sync', { job: 'generated' })).statusCode).toBe(403);
     expect((await rows(`select action from audit_log where action like 'desk_event%' or action = 'desk_sync_run' order by id`)).map((z) => z.action))
       .toEqual(['desk_event_added', 'desk_event_edited', 'desk_event_edited', 'desk_sync_run']);
+  });
+
+  it('PIB: market releases stored once with the time first seen; a refusal (403) is recorded and the next try waits 30 minutes', async () => {
+    const xml = fs.readFileSync(path.resolve(__dirname, '../../../packages/shared/test/fixtures/pib-releases-english-sample.xml'), 'utf8');
+    let status = 200;
+    const fake = (async () => new Response(status === 200 ? xml : 'Access Denied', { status })) as unknown as typeof fetch;
+    await x.t.admin.query('delete from desk_headlines');
+    const t1 = new Date('2026-12-01T03:00:00Z'), t2 = new Date('2026-12-01T03:05:00Z');
+    expect(await syncHeadlines(deps({ news: pibProvider({ fetch: fake }) }), t1)).toEqual({ count: 4, error: null });
+    expect(await syncHeadlines(deps({ news: pibProvider({ fetch: fake }) }), t2)).toEqual({ count: 0, error: null });   // already stored
+    const rows = await x.t.admin.query(`select source, url, published_at from desk_headlines order by url`);
+    expect(rows.rows.every((r) => r.source === PIB_SOURCE && (r.published_at as Date).toISOString() === t1.toISOString())).toBe(true);
+    status = 403;
+    const r = await syncHeadlines(deps({ news: pibProvider({ fetch: fake }) }), new Date('2026-12-01T03:10:00Z'));
+    expect(r.error).toBe('PIB refused access (HTTP 403); waiting for PIB to allow our server');
+    expect(headlineInterval(r.error)).toBe(30);
+    expect(headlineInterval(null)).toBe(5);
+    expect((await x.t.admin.query(`select provider, last_error from desk_feed_status where feed = 'headlines'`)).rows[0]).toEqual({ provider: 'pib', last_error: r.error });
   });
 });

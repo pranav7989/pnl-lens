@@ -116,7 +116,7 @@ export async function deskRoutes(app: App, deps: Deps) {
       date: p.day, label: p.label, time: `${String(Math.floor(p.minutes / 60)).padStart(2, '0')}:${String(p.minutes % 60).padStart(2, '0')}`,
       session: { state, label: SESSION_LABEL[state], note: eq?.note ?? null },
       events: events.map((e) => ({ id: e.id, at: e.at, title: e.title, impact: e.impact as Impact, category: e.category, country: e.country })),
-      headlines: { state: headlineState, since: since.toISOString(), lastUpdated: lastOk?.toISOString() ?? null,
+      headlines: { state: headlineState, provider: provider?.name ?? null, since: since.toISOString(), lastUpdated: lastOk?.toISOString() ?? null,
         items: headlineState === 'off' ? [] : items.map((h) => ({ title: h.title, source: h.source, url: h.url, category: h.category, publishedAt: (h.published_at as Date).toISOString() })) },
     };
   }

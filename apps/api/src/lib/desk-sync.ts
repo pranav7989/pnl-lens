@@ -6,7 +6,7 @@
 /**
  * The worker has no internet, so these run in the api, like market-sync.ts. Nothing here can break a page: each job
  * records its result in desk_feed_status, and the Desk shows "Headlines unavailable · last updated hh:mm" when the
- * news feed is failing. Providers: NEWS_PROVIDER / EVENTS_PROVIDER = off (default) | fake (development). DESK_SYNC=off
+ * news feed is failing. Providers: NEWS_PROVIDER = off (default) | fake (development) | pib; EVENTS_PROVIDER = off | fake. DESK_SYNC=off
  * stops every timer (tests).
  */
 import type pg from 'pg';
@@ -30,7 +30,7 @@ export interface DeskSyncDeps {
   marketIq: MarketIqConfig;
   log?: (event: string, extra?: object) => void;
 }
-export const deskProviders = (env: NodeJS.ProcessEnv = process.env) => ({ news: newsProvider(env.NEWS_PROVIDER), events: eventsProvider(env.EVENTS_PROVIDER) });
+export const deskProviders = (env: NodeJS.ProcessEnv = process.env) => ({ news: newsProvider(env.NEWS_PROVIDER, env), events: eventsProvider(env.EVENTS_PROVIDER) });
 
 async function status(pool: pg.Pool, feed: Feed, provider: string | null, now: Date, error: string | null, count: number | null) {
   await pool.query(`insert into public.desk_feed_status (feed, provider, last_attempt_at, last_ok_at, last_error, last_count) values ($1, $2, $3, $4, $5, $6)
@@ -204,18 +204,23 @@ export async function checkCalendar(d: DeskSyncDeps, now = new Date()) {
 export const JOBS = { headlines: syncHeadlines, events: syncEvents, generated: syncGenerated, expiries: copyExpiries, calendar_check: checkCalendar } as const;
 export type DeskJob = keyof typeof JOBS;
 
+/** Minutes until the next headlines fetch: 5, or 30 after a source refused us (HTTP 403), so we don't keep knocking. */
+export const headlineInterval = (error: string | null | undefined) => (error && /HTTP 403/.test(error) ? 30 : 5);
+
 /**
- * Checked every minute (IST): headlines every 5 min; events + generated every 30 min between 06:00 and 22:00 (and once at
+ * Checked every minute (IST): headlines every 5 min (30 after a refusal); events + generated every 30 min between 06:00 and 22:00 (and once at
  * start); the calendar check once a day from 07:35 and the expiry copy once a day from 07:40 (and at start when past
  * those times and not yet done today), then the generated rows again.
  */
 export function startDeskSync(d: DeskSyncDeps, env: NodeJS.ProcessEnv = process.env): () => void {
   const last: Partial<Record<DeskJob, number>> = {}, daily: Partial<Record<DeskJob, string>> = {};
   let busy = false, first = true;
+  let headlineEvery = 5;
   const run = async (job: DeskJob, now: Date) => {
     last[job] = now.getTime();
     const r = await JOBS[job](d, now);
     if (r.error || r.count) d.log?.('desk_sync', { job, count: r.count, error: r.error?.slice(0, 200) ?? null });
+    if (job === 'headlines') headlineEvery = headlineInterval(r.error);
   };
   const due = (job: DeskJob, now: Date, everyMin: number) => !last[job] || now.getTime() - last[job]! >= everyMin * 60_000 - 5_000;
   const tick = async () => {
@@ -225,7 +230,7 @@ export function startDeskSync(d: DeskSyncDeps, env: NodeJS.ProcessEnv = process.
       // the expiry copy first: when both are due in the same minute (start-up after 07:40), the check must see today's copy
       if (minutes >= 7 * 60 + 40 && daily.expiries !== day) { daily.expiries = day; await run('expiries', now); await run('generated', now); }
       if (minutes >= 7 * 60 + 35 && daily.calendar_check !== day) { daily.calendar_check = day; await run('calendar_check', now); }
-      if (due('headlines', now, 5)) await run('headlines', now);
+      if (due('headlines', now, headlineEvery)) await run('headlines', now);
       if (first || (minutes >= 6 * 60 && minutes < 22 * 60 && due('events', now, 30))) { await run('events', now); await run('generated', now); }
       first = false;
     } catch (e) { d.log?.('desk_sync_error', { error: (e as Error).message.slice(0, 200) }); }
