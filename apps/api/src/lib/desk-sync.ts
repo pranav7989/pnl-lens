@@ -54,6 +54,8 @@ async function guarded(pool: pg.Pool, feed: Feed, provider: string | null, now: 
 /** Fetch the last day's headlines; store new ones (same link, or the same title within 6 hours, = already stored); drop those older than 7 days. */
 export async function syncHeadlines(d: DeskSyncDeps, now = new Date()) {
   const p = d.news;
+  // sample headlines never outlive a switch away from NEWS_PROVIDER=fake
+  if (p?.name !== 'fake') await d.pool.query(`delete from public.desk_headlines where provider = 'fake'`);
   if (!p) return { count: 0, error: null };
   return guarded(d.pool, 'headlines', p.name, now, async () => {
     const items = (await p.fetch(new Date(now.getTime() - 24 * 3600e3), now)).map((i) => cleanHeadline(i, now)).filter((x) => x !== null);
@@ -108,6 +110,12 @@ export async function applyEvents(pool: pg.Pool, source: string, items: EventIte
   return changed + gone.length;
 }
 
+/** Sample events never outlive a switch away from EVENTS_PROVIDER=fake: hidden (history kept), staff edits untouched. */
+async function hideSamples(pool: pg.Pool) {
+  const { rows } = await pool.query(`update public.desk_events set hidden = true, updated_at = now() where source = 'fake' and not manual and not hidden returning id`);
+  for (const g of rows) await pool.query(`insert into public.desk_event_history (event_id, change, after) values ($1, 'hidden', '{"hidden": true}')`, [g.id]);
+}
+
 /** Market open/close, holidays and expiries for today .. +14 days, from the calendars. */
 export async function syncGenerated(d: DeskSyncDeps, now = new Date()) {
   const from = istDate(now), to = addDays(from, EVENT_DAYS_AHEAD);
@@ -121,6 +129,7 @@ export async function syncGenerated(d: DeskSyncDeps, now = new Date()) {
 
 export async function syncEvents(d: DeskSyncDeps, now = new Date()) {
   const p = d.events;
+  if (p?.name !== 'fake') await hideSamples(d.pool);
   if (!p) return { count: 0, error: null };
   const from = istDate(now), to = addDays(from, EVENT_DAYS_AHEAD);
   return guarded(d.pool, 'events', p.name, now, async () => applyEvents(d.pool, p.name, await p.fetch(from, to), from, to));

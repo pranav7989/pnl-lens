@@ -130,6 +130,29 @@ test('watch-outs: plan, then a statement, then the report\'s traits and clusters
   await expect(wo).toContainText('From your own past trades, as in your report. Not a recommendation.');
 });
 
+test('trade plan with an active plan and no statement yet (owner decision, 1 Dec 2026)', async ({ page }) => {
+  const email = `desk-noreport-${Date.now()}@e2e.local`;
+  await signIn(page, email, '/desk');
+  await expect(page.locator('[data-desk-plan]')).toHaveCount(0);                       // no plan: no trade plan
+  givePlan(email);
+  await page.reload();
+  const card = page.locator('[data-desk-plan]');
+  await expect(card).toHaveCount(1);
+  await expect(card.locator('[data-no-plan]')).toContainText('No trade plan added for today.');
+  await expect(page.locator('[data-desk-watchouts] [data-desk-wo-state="no_report"]')).toContainText('Upload a statement to see your watch-outs.');
+  const form = card.locator('[data-plan-form="plan"]');
+  await page.fill('#plan-underlying', 'RELIANCE');
+  await expect(page.locator('#plan-kind')).toHaveValue('EQ');                        // a stock starts as equity
+  await form.getByRole('radio', { name: 'Buy' }).click();
+  await page.fill('#plan-entry', '1400');
+  await page.fill('#plan-sl', '1380');
+  await page.fill('#plan-qty', '10');
+  await form.getByRole('button', { name: 'Add trade' }).click();
+  const rows = card.locator('[data-plan-table] tbody tr[data-line]');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0)).toContainText('RELIANCE');
+});
+
 test('trade plan form: dropdowns, table, risk per trade, today\'s loss limit, row actions, trades not in the plan', async ({ page }) => {
   test.setTimeout(240_000);
   const email = `desk-form-${Date.now()}@e2e.local`;

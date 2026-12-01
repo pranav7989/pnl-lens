@@ -42,12 +42,20 @@ describe.skipIf(!ok)('trade check', () => {
     return u;
   }
 
-  it('needs a plan and a report', async () => {
+  it('needs an active plan, not a report (owner decision, 1 Dec 2026)', async () => {
     const u = await makeUser(x.t);
     expect((await call(u, 'GET', '/desk/context')).json()).toMatchObject({ error: 'no_plan' });
+    expect((await call(u, 'POST', `/desk/plans/${today()}/lines`, { text: 'NIFTY 24300 CE buy 120 1 lot' })).statusCode).toBe(403);
     await givePlan(x.t, u, { reports: 1 });
-    expect((await call(u, 'GET', '/desk/context')).statusCode).toBe(403);
-    expect((await call(u, 'POST', `/desk/plans/${today()}/lines`, { text: 'NIFTY 24300 CE buy 120 1 lot' })).json()).toMatchObject({ error: 'no_report' });
+    const ctx = await call(u, 'GET', '/desk/context');
+    expect(ctx.statusCode).toBe(200);
+    expect(ctx.json()).toMatchObject({ lines: [], context: { profile: null }, checkedAgainst: null });
+    const add = await call(u, 'POST', `/desk/plans/${today()}/lines`, { text: 'NIFTY 24300 CE buy 120 SL 90 1 lot' });
+    expect(add.statusCode).toBe(201);
+    const line = add.json().line;
+    expect(line.check_result.chips.map((c: any) => c.key)).toContain('info:no_profile');
+    expect(line.check_result.loss_at_sl).toBeGreaterThan(0);
+    expect((await call(u, 'GET', '/desk/profile')).json()).toEqual({ access: 'no_report', profile: null });
   });
 
   it('suggestions: from weak habits and settings; accepted once; dismissed ones never come back', async () => {

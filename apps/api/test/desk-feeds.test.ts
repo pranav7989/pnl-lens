@@ -1,7 +1,7 @@
 /**
  * @file  apps/api/test/desk-feeds.test.ts
  * @area  Tests
- * @what  Desk PR 2 on a real database: headlines (dedupe by link and by title within 6 h, 7-day retention, failing feed -> "unavailable"), events (create/update/hide/show with history, manual rows never overwritten), generated open/holiday/expiry rows, the expiry + lot-size copy from Market IQ, the calendar check alert, GET /desk/today and the admin events endpoints; PIB releases (stored once with their first-seen time, a refusal recorded and backed off).
+ * @what  Desk PR 2 on a real database: headlines (dedupe by link and by title within 6 h, 7-day retention, failing feed -> "unavailable"), events (create/update/hide/show with history, manual rows never overwritten), generated open/holiday/expiry rows, the expiry + lot-size copy from Market IQ, the calendar check alert, GET /desk/today and the admin events endpoints; PIB releases (stored once with their first-seen time, a refusal recorded and backed off); sample events and headlines cleared once the providers are off.
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { testDbAvailable, makeUser } from '@pnl-lens/db/testing';
@@ -184,5 +184,17 @@ describe.skipIf(!ok)('desk feeds', () => {
     expect(headlineInterval(r.error)).toBe(30);
     expect(headlineInterval(null)).toBe(5);
     expect((await x.t.admin.query(`select provider, last_error from desk_feed_status where feed = 'headlines'`)).rows[0]).toEqual({ provider: 'pib', last_error: r.error });
+  });
+
+  it('samples never linger: with the providers off, sample events are hidden (history kept, staff edits untouched) and sample headlines deleted', async () => {
+    const day = '2026-11-26';
+    await x.t.admin.query(`insert into desk_events (day, at, title, impact, category, country, source, source_id, manual) values
+      ($1, '10:00', 'Sample event: A', 'high', 'macro', 'IN', 'fake', 's1', false), ($1, '11:00', 'Sample event: kept by staff', 'high', 'macro', 'IN', 'fake', 's2', true)`, [day]);
+    await x.t.admin.query(`insert into desk_headlines (provider, title, title_key, source, url, published_at) values ('fake', 'Sample headline', 'sample headline', 'Sample', 'https://sample.example/1', $1)`, [NOW]);
+    await syncEvents(deps(), NOW);
+    await syncHeadlines(deps(), NOW);
+    expect(await rows(`select source_id, hidden from desk_events where source = 'fake' order by source_id`)).toEqual([{ source_id: 's1', hidden: true }, { source_id: 's2', hidden: false }]);
+    expect((await rows(`select h.change from desk_event_history h join desk_events e on e.id = h.event_id where e.source_id = 's1'`)).map((z) => z.change)).toEqual(['hidden']);
+    expect(await rows(`select 1 from desk_headlines where provider = 'fake'`)).toEqual([]);
   });
 });

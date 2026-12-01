@@ -1,7 +1,7 @@
 /**
  * @file  apps/api/src/routes/trade-check.ts
  * @area  API
- * @what  Trade Check phases 2–3 (architecture doc §8): GET /desk/context (everything the browser's check() needs, the day's plan lines with outcomes, journal, score and last 30 days, checklist, rules and suggestions), plan lines (add, edit, remove, keep with a reason, taken or not with the result; the API re-runs the same check() and stores it with its version), trades not in the plan, the day's plan-vs-actual score, rules, checklist; all need an active plan and a live report.
+ * @what  Trade Check phases 2–3 (architecture doc §8): GET /desk/context (everything the browser's check() needs, the day's plan lines with outcomes, journal, score and last 30 days, checklist, rules and suggestions), plan lines (add, edit, remove, keep with a reason, taken or not with the result; the API re-runs the same check() and stores it with its version), trades not in the plan, the day's plan-vs-actual score, rules, checklist; all need an active plan (a report is not needed).
  */
 import { z } from 'zod';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -48,11 +48,11 @@ export async function tradeCheckRoutes(app: App, deps: Deps) {
   const q = (text: string, values: unknown[] = []) => deps.pool.query(text, values);
   const s = { tags: ['desk'], security: [{ session: [] }] };
 
-  /** signed in + active plan + a live report; the plan day must be within a week of today */
+  /** signed in + an active plan (a report is not needed: owner decision, 1 Dec 2026); the plan day must be within a week of today */
   async function gate(req: FastifyRequest, reply: FastifyReply, date?: string): Promise<string | null> {
     const user = await requireUser(req, reply); if (!user) return null;
     const a = await deskAccess(deps.pool, user.id);
-    if (a !== 'ok') { fail(reply, 403, a, a === 'no_plan' ? 'Trade Check comes with an active plan.' : 'Upload a statement first: Trade Check reads your own trades.'); return null; }
+    if (a === 'no_plan') { fail(reply, 403, a, 'Trade Check comes with an active plan.'); return null; }
     if (date) {
       const today = istParts(new Date()).day, d = Date.parse(`${date}T00:00:00Z`), t = Date.parse(`${today}T00:00:00Z`);
       if (!(Math.abs(d - t) <= 7 * 864e5)) { fail(reply, 400, 'bad_date', 'Plans are for this week only.'); return null; }

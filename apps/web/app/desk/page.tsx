@@ -1,7 +1,7 @@
 /**
  * @file  apps/web/app/desk/page.tsx
  * @area  Pages
- * @what  Desk (spec v1.0): date and session line, your watch-outs and trade plan with Trade Check (plan + report), today's scheduled events and overnight headlines (signed in), and the charges / breakeven / position-size calculator; public (visitors see the calculator), signed-in traders get their saved risk and slippage.
+ * @what  Desk (spec v1.0): date and session line, your watch-outs and trade plan with Trade Check (an active plan; watch-outs also need a report), today's scheduled events and overnight headlines (signed in), and the charges / breakeven / position-size calculator; public (visitors see the calculator), signed-in traders get their saved risk and slippage.
  */
 import { apiServer, getMe } from '@/lib/api-client';
 import DeskCalculator, { type DeskConfig, type DeskSettings } from '@/components/desk/DeskCalculator';
@@ -21,8 +21,8 @@ export default async function DeskPage() {
     me ? apiServer<DeskTodayData>('/desk/today') : Promise.resolve(null),
     me ? apiServer<DeskProfileData>('/desk/profile') : Promise.resolve(null),
   ]);
-  // the trade plan needs the same access as the watch-outs (active plan + a live report)
-  const plan = profile?.ok && profile.data.access === 'ok' ? await apiServer<DeskPlanData>('/desk/context') : null;
+  // the trade plan needs an active plan; the watch-outs also need a report (owner decision, 1 Dec 2026)
+  const plan = profile?.ok && (profile.data.access === 'ok' || profile.data.access === 'no_report') ? await apiServer<DeskPlanData>('/desk/context') : null;
   if (!cfg.ok) {
     return (
       <div className="desk">

@@ -27,7 +27,8 @@ Every Desk view ends with: *Headlines and scheduled events only. Prices are ente
 - **Access:**
   - the calculator is free, including for visitors;
   - events and headlines are for signed-in users;
-  - the plan, rules, checklist, watch-outs and Trade Check need an active plan and at least one report.
+  - the trade plan, rules, checklist, today's loss limit and Trade Check need an active plan (owner decision, 1 Dec 2026: a report is not needed; without one, lines get no history checks and say "Upload a tradebook to see how lines like this went for you.");
+  - the watch-outs need an active plan and at least one report.
   - The Desk never uses report credits.
 
 ## Calculator (`packages/shared/src/desk/charges.ts`)
@@ -145,7 +146,7 @@ Built from the owner's architecture doc ("Trade Check: personalised trade plans 
 **Wording:** all text comes from `packages/shared/src/plan/templates.ts`. A test scans every template and rendered line for advice phrasing. A lawyer should confirm the wording before launch.
 
 ## Trade Check: the trade plan (PR 4, migration 0036)
-Doc phase 2: the "Trade plan for the day" card for traders with a plan and a report.
+Doc phase 2: the "Trade plan for the day" card for traders with an active plan (since 1 Dec 2026 a report is not needed).
 
 1. **Write a line**, e.g. `NIFTY 24300 CE buy 120, SL 90, target 170, 1 lot`.
    - The parser (`plan/parse.ts`) uses a strict grammar: underlying, strike, CE / PE / FUT, buy / sell, entry, SL, target, lots or qty, and an optional time. Side-first lines, `24300CE`, `sl:90`, `1lot` and `at 10:30` are read too.

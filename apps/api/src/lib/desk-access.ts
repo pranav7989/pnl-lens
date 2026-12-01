@@ -1,7 +1,7 @@
 /**
  * @file  apps/api/src/lib/desk-access.ts
  * @area  Desk
- * @what  Who may use the Desk's personal parts (watch-outs, trade plan, rules, Trade Check): an open plan window and at least one live report (owner decision, 25 Nov 2026); the calculator, events and headlines don't need either.
+ * @what  Who may use the Desk's personal parts: watch-outs need an open plan window and at least one live report (owner decision, 25 Nov 2026); the trade plan, rules and Trade Check only the plan (1 Dec 2026); the calculator, events and headlines don't need either.
  */
 type Q = { query: (text: string, values?: unknown[]) => Promise<{ rows: any[] }> };
 
