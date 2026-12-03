@@ -86,7 +86,7 @@ npm workspaces monorepo (backend-v2). Run every command from the repo root.
 ## 5. Every file
 
 <!-- FILES:START -->
-_Generated from file headers by `npm run docs:index` — 435 files._
+_Generated from file headers by `npm run docs:index` — 436 files._
 
 ### Pages
 
@@ -108,6 +108,7 @@ _Generated from file headers by `npm run docs:index` — 435 files._
 | `apps/web/components/desk/plan/PlanVsActual.tsx` | The Desk's "Plan vs actual" card: today's tiles (planned, taken, not in the plan, P&L on and off the plan, rules kept) and the last 30 days in one line. |
 | `apps/web/components/market/MarketShell.tsx` | The Market page frame: Nifty / Bank Nifty / Market tabs, the data service status (login, instrument list, session, daily jobs) refreshed every 30 s, and the disclaimer; the live sheets fill these tabs in later phases. |
 | `apps/web/components/nav/NavLinks.tsx` | Header navigation links (active-state aware). |
+| `apps/web/lib/on-hold.ts` | Features on hold for this release (owner): hidden in the website, code, API and data kept. Edge, Rewind, Journal (3 Dec 2026: too complex for now); the live Market page and the report's Market context (3 Dec 2026: next release, pending the market-data redistribution licence). Remove an id to bring it back. |
 
 ### Landing
 
@@ -177,7 +178,7 @@ _Generated from file headers by `npm run docs:index` — 435 files._
 | `apps/web/components/workspace/Journal.tsx` | "Journal" tab: write a setup, tags, emotion and a note on each trade (biggest first); see what the journal shows: results by setup, tag and emotion, best and worst. Notes follow the trade into every report. |
 | `apps/web/components/workspace/JourneyBar.tsx` | REQ-2 journey bar above the workspace and dashboard: 5 steps (done / locked with the unlocking plan), score line, next action; one line on phones. |
 | `apps/web/components/workspace/Lifetime.tsx` | Lifetime view UI: all reports merged (per currency, duplicates once): totals, P&L curve, months, what each report added; then Edge, Rewind and the Journal on every trade. |
-| `apps/web/components/workspace/MarketPanel.tsx` | "Market context" (Edge tab, India reports only): NIFTY over the report's period vs your return, and your results by India VIX level and by the index's move on the day you entered. Hidden when not available. |
+| `apps/web/components/workspace/MarketPanel.tsx` | "Market context" (India reports only; under Overview while Edge is on hold, owner 3 Dec 2026): NIFTY over the report's period vs your return, and your results by India VIX level and by the index's move on the day you entered. Hidden when not available. |
 | `apps/web/components/workspace/model.ts` | Workspace data types (from the API) and the offline tool's wording, labels and plan rules, kept word for word. |
 | `apps/web/components/workspace/PlanButton.tsx` | "30-day plan" button at the top right of a report: downloads the server-built PDF of 5 Do and 5 Don't rules (the one download a report has). |
 | `apps/web/components/workspace/PlanCard.tsx` | Plan card (sidebar) and plan strip (upload view): "Snapshot · 2 of 5 reports used · use by 19-Jan-27", statements per report (credits spec wording). |
@@ -555,10 +556,10 @@ _Generated from file headers by `npm run docs:index` — 435 files._
 | `tests/e2e-web/journal.spec.ts` | Trade journal: add a setup, tags, emotion and note to trades, see "what your journal shows" by setup/tag/emotion, the note follows the trade into another report of the same statement, remove a note. |
 | `tests/e2e-web/journey.spec.ts` | REQ-2 journey bar and "What's next" card end to end: Single 2/5 with locks, later month completes step 3, locked step opens pricing, phone view, events in admin. |
 | `tests/e2e-web/landing.spec.ts` | REQ-4: on a 390x844 phone pricing starts within 4 screen-heights; See plans / nav / pill reach it; mobile card order; no section lost; landing events stored. |
-| `tests/e2e-web/lifetime.spec.ts` | Lifetime view: the dashboard link appears with 2+ reports; the same statement uploaded twice counts once; Summary, Edge and Rewind work on all trades; one report shows the "needs two" message. |
+| `tests/e2e-web/lifetime.spec.ts` | Lifetime view: the dashboard link appears with 2+ reports; the same statement uploaded twice counts once; Summary only while Edge, Rewind and Journal are on hold (owner, 3 Dec 2026); one report shows the "needs two" message. |
 | `tests/e2e-web/login.spec.ts` | Sign-in card: new email → code → required password → dashboard; password sign-in sends no code; wrong password; forgot → code → new password; the set step can't be skipped; layout at 320/390/1440. |
-| `tests/e2e-web/manual.spec.ts` | User manual: India and Global editions at /manual (Market context only in India; the Desk section in both, with the Global note), the edition switch, the contents links, and a "User manual" link on the landing page, for visitors and in the signed-in header; pricing cards promise only built features. |
-| `tests/e2e-web/market-iq.spec.ts` | Market page (flag "owner", the stack default): the owner sees the Market link and the page with sheet tabs, data service status and the disclaimer, without sideways scroll on a phone; a paying user sees neither. |
+| `tests/e2e-web/manual.spec.ts` | User manual: India and Global editions at /manual (Market context on hold since 3 Dec 2026; the Desk section in both, with the Global note), the edition switch, the contents links, and a "User manual" link on the landing page, for visitors and in the signed-in header; pricing cards promise only built features. |
+| `tests/e2e-web/market-iq.spec.ts` | Market page, on hold for this release (owner, 3 Dec 2026): nobody, not even the owner, sees the link or the page. When it is back (flag "owner", the stack default): the owner sees the Market link and the page with sheet tabs, data service status and the disclaimer, without sideways scroll on a phone; a paying user sees neither. |
 | `tests/e2e-web/market.spec.ts` | Market context (India only): an Indian report shows NIFTY over the period and results by VIX level and index move; a non-Indian (crypto) report shows no market section at all. |
 | `tests/e2e-web/motion.spec.ts` | Motion system (19 Oct 2026): reduced motion = no animation and everything visible; reveal-on-scroll ends visible; sliding tab ink follows the selected tab; sign-in steps work with View Transitions. |
 | `tests/e2e-web/owner-feedback.spec.ts` | Owner feedback of 3 Dec 2026: the upload title is larger and "Check your files before you upload." opens from an ⓘ (not the file picker; Esc and the ⓘ close it); "Your reports" sits in a yellow box; the landing header has no scrollbar and one-line links; Edge, Rewind and Journal tabs are on hold. |

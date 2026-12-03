@@ -5,6 +5,8 @@
 -->
 # Market IQ: live Market sheets in PnL Lens
 
+> **On hold for this release (owner, 3 Dec 2026).** Market IQ moves to the next release while the market-data redistribution licence is sorted out. The website hides the Market page and its nav link (`/market` is not found, even for the owner), and the report's **Market context** panel (NIFTY / BANKNIFTY / India VIX daily closes) is hidden too. The code, API, data service and data are kept. To bring them back, remove `market` and `market-context` from `apps/web/lib/on-hold.ts` and from `ON_HOLD` in `docs/manual/build.py` (then rebuild the manual), and un-skip `tests/e2e-web/market-iq.spec.ts` and `market.spec.ts`. The Desk still copies expiries and lot sizes through the data service; nothing of it is shown as market data.
+
 PnL Lens users with a plan (India) get three live sheets: **Nifty**, **Bank Nifty** (option positioning) and **Market** (breadth, flows, scanners). The mockups are in `services/market-iq/docs/mockups/`. The formulas come from the owner's "Parameters and calculations" PDF, with the wording overrides below.
 
 ## How it fits together

@@ -6,7 +6,8 @@
 # site's own tokens and are styled by apps/web/app/manual.css (classes prefixed mn-). Re-run after changing features.
 import html, pathlib
 
-ON_HOLD = {'edge', 'rewind', 'journal'}
+# on hold (owner, 3 Dec 2026): Edge, Rewind, Journal; Market context waits for the market-data licence (next release)
+ON_HOLD = {'edge', 'rewind', 'journal', 'market-context'}
 TABS = [t for t in [('overview', 'Overview', 'the headline numbers'), ('progress', 'Progress', 'score, level, habits over time'),
   ('insights', 'Insights &amp; fixes', 'leaks and what to change'), ('edge', 'Edge', 'skill or luck, risk, comparisons'),
   ('rewind', 'Rewind', 'replay with different rules'), ('journal', 'Journal', 'notes on your trades'),
@@ -94,7 +95,7 @@ def build(key):
   brows = ''.join(f'<tr><th>{esc(n)}</th><td>{esc(f)}</td></tr>' for n, f in r['brokers'])
   S('files', 'Which file to download', f'''
 <p>Download your <b>P&amp;L statement</b> or <b>tradebook</b> for the period you want to analyse. Accepted formats: <b>Excel (.xlsx, .xls), CSV, PDF and Word (.docx, .doc)</b>, up to 10 MB each, up to 3 files at a time.</p>
-<div class="mn-note mn-good"><b>Tip.</b> A <b>tradebook</b> gives the richest report because it has the date and time of every trade. Timing views (time of entry, weekday, the heatmap, daily risk, market context) need dates; a P&amp;L statement without dates still gives you the core analysis.</div>
+<div class="mn-note mn-good"><b>Tip.</b> A <b>tradebook</b> gives the richest report because it has the date and time of every trade. Timing views (time of entry, weekday, the heatmap, daily risk{', market context' if 'market-context' not in ON_HOLD else ''}) need dates; a P&amp;L statement without dates still gives you the core analysis.</div>
 <div class="mn-table"><table><thead><tr><th>Broker</th><th>File to download</th></tr></thead><tbody>{brows}</tbody></table></div>
 <p class="mn-small">Other brokers usually work too: columns are recognised automatically, whatever they are called. Scanned PDFs (pictures of a page) cannot be read; download the statement as Excel, CSV or a text PDF instead.</p>''')
 
@@ -142,7 +143,7 @@ def build(key):
 <li><b>Cumulative P&amp;L</b>: your running result trade by trade, with the worst drawdown (the deepest fall from a high).</li>
 <li><b>By instrument</b>: results per instrument group, for example {'index options, stock options, equity' if india else 'stocks, options, crypto'}. Click a row to see those trades.</li>
 <li><b>After a win vs after a loss</b>: how the next trade goes, and whether your size grows after losses. Your worst losing streak and worst day.</li>
-</ul>{market if 'edge' in ON_HOLD else ''}''')
+</ul>{market if 'edge' in ON_HOLD and 'market-context' not in ON_HOLD else ''}''')
 
   S('progress', 'Progress tab', f'''
 <p>Your trading score, your level and how your six habits change over time.</p>
@@ -324,11 +325,11 @@ def build(key):
   if india: gl += [('India VIX', 'The market\'s expected volatility for the next month. Higher means a more nervous market.')]
   S('glossary', 'Glossary', '<dl class="mn-gloss">' + ''.join(f'<dt>{esc(a)}</dt><dd>{esc(b)}</dd>' for a, b in gl) + '</dl>')
 
-  mk_faq = '<dt>I don&#39;t see Market context.</dt><dd>It is shown for Indian reports with trade dates, once the market data covers your dates.</dd>' if india else ''
+  mk_faq = '<dt>I don&#39;t see Market context.</dt><dd>It is shown for Indian reports with trade dates, once the market data covers your dates.</dd>' if india and 'market-context' not in ON_HOLD else ''
   S('faq', 'Questions and fixes', f'''
 <dl class="mn-faq">
 <dt>My file wasn't read.</dt><dd>Use the P&amp;L statement or tradebook (not a holdings, ledger or contract-note file), for a period with closed trades, as Excel, CSV or a text PDF. Scanned PDFs can't be read.</dd>
-<dt>Some views say they need dates.</dt><dd>Your statement has no trade dates. Upload a tradebook for timing, daily risk{', market context' if india else ''} and the heatmap.</dd>
+<dt>Some views say they need dates.</dt><dd>Your statement has no trade dates. Upload a tradebook for timing, daily risk{', market context' if india and 'market-context' not in ON_HOLD else ''} and the heatmap.</dd>
 <dt>I can't add a statement with +.</dt><dd>Either the report already holds all the statements your plan allows, your plan has ended, or the report's original files were deleted after 30 days. Start a new report instead.</dd>
 <dt>How you compare says “appears once 50 traders…”.</dt><dd>Comparisons start when enough traders in your group share their data. Until then the panel shows how many there are.</dd>
 {mk_faq}

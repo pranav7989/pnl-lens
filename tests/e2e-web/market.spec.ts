@@ -9,6 +9,8 @@ import { signIn, givePlan, sql, FIX } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 test.skip(({ browserName }) => browserName === 'webkit', 'Secure cookie over plain http');
+// on hold for this release (owner, 3 Dec 2026): pending the market-data redistribution licence; remove this line when it comes back
+test.skip(true, 'Market context is on hold (owner, 3 Dec 2026)');
 
 const email = `market-${Date.now()}@e2e.local`;
 const upload = async (page: any, file: string) => {

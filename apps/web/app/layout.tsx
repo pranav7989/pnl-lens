@@ -3,6 +3,7 @@
  * @area  Pages
  * @what  Root layout: fonts (Manrope + ₹ glyph), html lang (en-IN / en by site), header with logo and reports left (from the API), browser error reporter.
  */
+import { ON_HOLD } from '@/lib/on-hold';
 import './globals.css';
 import './report.css';
 import './workspace.css';
@@ -43,7 +44,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <header className="app-header">
           <div className="bar">
             <Link href="/" className="brand" style={{ textDecoration: 'none' }} aria-label="PnL Lens home"><LogoMark size={28} /><span>PnL Lens</span></Link>
-            {user ? <NavLinks market={!!me?.marketIq} /> : <nav className="app-nav guest"><Link href="/desk">Desk</Link><Link href="/manual">User manual</Link></nav>}
+            {user ? <NavLinks market={!!me?.marketIq && !ON_HOLD.has('market')} /> : <nav className="app-nav guest"><Link href="/desk">Desk</Link><Link href="/manual">User manual</Link></nav>}
             {user ? (
               <>{/* credits spec: customers see "reports"; usable reports of plans still open */}
                 {left ? <span className="credits-pill"><b>{left}</b> report{left === 1 ? '' : 's'} left</span>

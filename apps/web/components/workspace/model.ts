@@ -10,8 +10,8 @@ export interface PlanRow { id: string; planId: string; reportsTotal: number; rep
 export interface HistoryItem { id: string; title: string | null; monthLabel: string | null; createdAt: string; fileNames: string[]; progressScore: number | null; to: string | null;
   tradeCount?: number; netPnl?: number; currency?: string | null; market?: string | null }
 /** A report's display name: its title, or "Report · 12 Oct 2026" when it has none. */
-/** Report tabs on hold for this iteration (owner, 3 Dec 2026: too complex for now). Hidden, not removed: delete from the set to bring one back. */
-export const ON_HOLD: ReadonlySet<string> = new Set(['edge', 'rewind', 'journal']);
+/** features on hold for this release (see lib/on-hold.ts) */
+export { ON_HOLD } from '@/lib/on-hold';
 
 export const reportName = (r: { title: string | null; createdAt: string }) =>
   r.title || 'Report · ' + new Date(r.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });

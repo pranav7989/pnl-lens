@@ -139,7 +139,7 @@ export default function Edge({ report, money, active, capital }: { report: any; 
       )}
 
       {capital && <ComparePanel reportId={capital.reportId} />}
-      {capital && !ON_HOLD.has('edge') && <MarketPanel reportId={capital.reportId} money={money} />}
+      {capital && !ON_HOLD.has('market-context') && <MarketPanel reportId={capital.reportId} money={money} />}
       {capital && <CapitalPanel reportId={capital.reportId} initial={capital.value} trades={trades} money={money} />}
 
       {deep?.c && (

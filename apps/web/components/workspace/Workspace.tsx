@@ -393,7 +393,7 @@ function ReportView({ plan, plans, prices, reports, current, setLock }: { plan: 
               </section>
             ))}
             {/* Market context moved from Edge to under Overview while Edge is on hold (owner, 3 Dec 2026); outside #overview, which render.js rewrites */}
-            {ON_HOLD.has('edge') && r && (view === 'all' || files.length < 2) && (
+            {ON_HOLD.has('edge') && !ON_HOLD.has('market-context') && r && (view === 'all' || files.length < 2) && (
               <div className={`rv-grid ov-market${tab === 'overview' ? '' : ' hide'}`}><MarketPanel key={current.id} reportId={current.id} money={(v) => money(v, r.m?.currency)} /></div>
             )}
           </div>
