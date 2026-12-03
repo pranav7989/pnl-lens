@@ -121,8 +121,9 @@ describe('exposure: only Caddy is reachable from outside the Docker networks', (
 });
 
 describe('Market IQ data service (docs/MARKET_IQ.md)', () => {
+  // 15 s: /internal/status reads the sync state, which can take over 5 s on a cold CI runner (flaked on 3 Dec 2026)
   const fromApi = (path: string, key: string | null) => dc('exec', '-T', 'api', 'node', '-e',
-    `fetch('http://marketiq:8000${path}',{headers:${key === null ? '{}' : `{'x-internal-key':process.env.MARKETIQ_INTERNAL_KEY${key === 'wrong' ? "+'x'" : ''}}`},signal:AbortSignal.timeout(5000)}).then(r=>console.log(r.status),()=>console.log('unreachable'))`).out.trim();
+    `fetch('http://marketiq:8000${path}',{headers:${key === null ? '{}' : `{'x-internal-key':process.env.MARKETIQ_INTERNAL_KEY${key === 'wrong' ? "+'x'" : ''}}`},signal:AbortSignal.timeout(15000)}).then(r=>console.log(r.status),()=>console.log('unreachable'))`).out.trim();
   it('the api reaches it, and every /internal call needs the shared key', () => {
     expect(fromApi('/healthz', null)).toBe('200');
     expect(fromApi('/internal/status', null)).toBe('401');
