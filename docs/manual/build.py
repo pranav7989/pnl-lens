@@ -126,6 +126,14 @@ def build(key):
 {''.join(f'<a href="#{t}"><b>{n}</b><span>{d}</span></a>' for t, n, d in TABS)}
 </div>''')
 
+  market = f'''
+<h3>Market context <span class="mn-tag">India only</span></h3>
+<p>How your trading lined up with the market. Shown for Indian reports with trade dates.</p>
+<ul><li><b>NIFTY 50 and NIFTY BANK over the period</b>, from the close before your first trade to your last trade day, next to your own return when you have added your capital (“ahead of NIFTY by 4.2 points”).</li>
+<li><b>By how nervous the market was</b>: your results on calm, normal, nervous and panicky days, by India VIX on the day you entered (under 13, 13–18, 18–25, 25 and up).</li>
+<li><b>By the index's move on the day you entered</b>: days the index fell 1% or more, moved less than 1%, or rose 1% or more. BANKNIFTY trades are compared with NIFTY BANK, everything else with NIFTY 50.</li></ul>
+<p class="mn-small">Market data (daily closes of NIFTY 50, NIFTY BANK and India VIX) is updated automatically every evening after the close.</p>''' if india else ''
+
   S('overview', 'Overview tab', f'''
 <p>The first thing you see: the result and what drives it.</p>
 <ul>
@@ -134,7 +142,7 @@ def build(key):
 <li><b>Cumulative P&amp;L</b>: your running result trade by trade, with the worst drawdown (the deepest fall from a high).</li>
 <li><b>By instrument</b>: results per instrument group, for example {'index options, stock options, equity' if india else 'stocks, options, crypto'}. Click a row to see those trades.</li>
 <li><b>After a win vs after a loss</b>: how the next trade goes, and whether your size grows after losses. Your worst losing streak and worst day.</li>
-</ul>''')
+</ul>{market if 'edge' in ON_HOLD else ''}''')
 
   S('progress', 'Progress tab', f'''
 <p>Your trading score, your level and how your six habits change over time.</p>
@@ -170,13 +178,6 @@ def build(key):
 <li><b>Stop-loss simulation</b>: what different stop levels would have done to your result, for options and for {'futures and stocks' if india else 'stocks and futures'}, with the recommended level.</li>
 </ul>''')
 
-  market = f'''
-<h3>Market context <span class="mn-tag">India only</span></h3>
-<p>How your trading lined up with the market. Shown for Indian reports with trade dates.</p>
-<ul><li><b>NIFTY 50 and NIFTY BANK over the period</b>, from the close before your first trade to your last trade day, next to your own return when you have added your capital (“ahead of NIFTY by 4.2 points”).</li>
-<li><b>By how nervous the market was</b>: your results on calm, normal, nervous and panicky days, by India VIX on the day you entered (under 13, 13–18, 18–25, 25 and up).</li>
-<li><b>By the index's move on the day you entered</b>: days the index fell 1% or more, moved less than 1%, or rose 1% or more. BANKNIFTY trades are compared with NIFTY BANK, everything else with NIFTY 50.</li></ul>
-<p class="mn-small">Market data (daily closes of NIFTY 50, NIFTY BANK and India VIX) is updated automatically every evening after the close.</p>''' if india else ''
 
   S('edge', 'Edge tab', f'''
 <p>The statistics behind your results. Every figure comes from your own trades.</p>

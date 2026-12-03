@@ -238,3 +238,4 @@
 .up-hist .ws-hist-m { font-size: 13px; }
 .up-hist .ws-hist-open { grid-template-columns: 56px minmax(0, 1fr) 36px; }
 @media (max-width: 900px) { .up-hist .ws-side-h { display: block; } }
+.ov-market { margin-top: 16px; }   /* Market context under Overview while Edge is on hold (owner, 3 Dec 2026) */

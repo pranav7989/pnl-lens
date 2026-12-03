@@ -25,6 +25,7 @@ import History, { RenameRow } from './History';
 import PlanButton from './PlanButton';
 import Rewind from './Rewind';
 import Edge from './Edge';
+import MarketPanel from './MarketPanel';
 import Journal from './Journal';
 import ShareCard from './ShareCard';
 import JourneyBar from './JourneyBar';
@@ -391,6 +392,10 @@ function ReportView({ plan, plans, prices, reports, current, setLock }: { plan: 
                 {id === 'rewind' && r && <Rewind key={view === 'all' ? 'all' : String(view)} report={r} money={(v) => money(v, r.m?.currency)} onFirstUse={() => ev('rewind_used', { trades: r.trades?.length ?? 0 })} />}
               </section>
             ))}
+            {/* Market context moved from Edge to under Overview while Edge is on hold (owner, 3 Dec 2026); outside #overview, which render.js rewrites */}
+            {ON_HOLD.has('edge') && r && (view === 'all' || files.length < 2) && (
+              <div className={`rv-grid ov-market${tab === 'overview' ? '' : ' hide'}`}><MarketPanel key={current.id} reportId={current.id} money={(v) => money(v, r.m?.currency)} /></div>
+            )}
           </div>
         </div>
       </div>

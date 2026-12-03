@@ -11,7 +11,7 @@ test('manual: India and Global editions, contents, edition switch, no sideways s
   await expect(page.locator('[data-manual="india"]')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'PnL Lens user manual' })).toBeVisible();
   await expect(page.locator('.mn-pill')).toHaveText('India edition · ₹');
-  await expect(page.locator('#edge')).toContainText('Market context');
+  await expect(page.locator('#overview')).toContainText('Market context');         // moved from Edge (on hold)
   await expect(page.locator('#plans')).toContainText('₹499');
   await expect(page.locator('#desk')).toContainText('Trade plan for the day');
   await expect(page.locator('#desk')).toContainText('Your own history, not advice.');

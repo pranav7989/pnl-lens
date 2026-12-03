@@ -34,7 +34,7 @@ test('the full workspace flow, and a second device sees the same report', async 
   const reportUrl = page.url();
   await expect(page.locator('.ws-main .page-title')).toHaveText('zerodha_tradebook.csv');
   await expect(page.locator('#overview')).toContainText('₹2.12L');
-  for (const t of ['Progress', 'Insights & fixes', 'Edge', 'Rewind', 'Journal', 'Clusters', 'Positions', 'Overview']) {
+  for (const t of ['Progress', 'Insights & fixes', 'Clusters', 'Positions', 'Overview']) {           // Edge, Rewind, Journal on hold (owner, 3 Dec 2026)
     await page.locator('#reportRoot .tabs').getByRole('tab', { name: t }).click();
     await expect(page.locator('#reportRoot .tabs').getByRole('tab', { name: t })).toHaveAttribute('aria-selected', 'true');
   }

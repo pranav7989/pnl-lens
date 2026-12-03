@@ -1,7 +1,7 @@
 /**
  * @file  apps/web/components/workspace/MarketPanel.tsx
  * @area  Reports
- * @what  "Market context" (Edge tab, India reports only): NIFTY over the report's period vs your return, and your results by India VIX level and by the index's move on the day you entered. Hidden when not available.
+ * @what  "Market context" (India reports only; under Overview while Edge is on hold, owner 3 Dec 2026): NIFTY over the report's period vs your return, and your results by India VIX level and by the index's move on the day you entered. Hidden when not available.
  */
 'use client';
 import { useEffect, useState } from 'react';

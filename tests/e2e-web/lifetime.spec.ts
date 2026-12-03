@@ -1,7 +1,7 @@
 /**
  * @file  tests/e2e-web/lifetime.spec.ts
  * @area  Tests
- * @what  Lifetime view: the dashboard link appears with 2+ reports; the same statement uploaded twice counts once; Summary, Edge and Rewind work on all trades; one report shows the "needs two" message.
+ * @what  Lifetime view: the dashboard link appears with 2+ reports; the same statement uploaded twice counts once; Summary only while Edge, Rewind and Journal are on hold (owner, 3 Dec 2026); one report shows the "needs two" message.
  */
 import { test, expect } from '@playwright/test';
 import path from 'node:path';

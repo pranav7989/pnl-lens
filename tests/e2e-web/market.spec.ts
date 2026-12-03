@@ -30,16 +30,17 @@ test('India report: market context; crypto report: masked', async ({ page }) => 
   await signIn(page, email, '/upload');
   givePlan(email);
   await upload(page, 'zerodha_tradebook.csv');
-  await page.locator('#reportRoot .tabs').getByRole('tab', { name: 'Edge' }).click();
-  const mk = page.locator('[data-market]');
+  // under Overview while Edge is on hold (owner, 3 Dec 2026)
+  const mk = page.locator('.ov-market [data-market]');
   await expect(mk).toBeVisible();
   await expect(mk.locator('[data-nifty]')).toHaveText(/^[+−]?\d+\.\d%$/);
   await expect(mk.locator('[data-market-vix] li')).not.toHaveCount(0);
   await expect(mk.locator('[data-market-move] li')).not.toHaveCount(0);
 
   await upload(page, 'binance_trades.csv');
-  await page.locator('#reportRoot .tabs').getByRole('tab', { name: 'Edge' }).click();
-  await expect(page.locator('[data-edge]')).toBeVisible();
-  await expect(page.locator('[data-compare]')).toBeVisible();                 // the tab has loaded its panels
+  await expect(page.locator('#overview')).not.toBeEmpty();
+  await page.waitForResponse((r) => r.url().includes('/market'), { timeout: 15_000 }).catch(() => null);
   await expect(page.locator('[data-market]')).toHaveCount(0);
+  await page.locator('#reportRoot .tabs').getByRole('tab', { name: 'Clusters' }).click();       // only under Overview
+  await expect(page.locator('.ov-market')).toBeHidden();
 });
