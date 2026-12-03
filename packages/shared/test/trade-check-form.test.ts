@@ -1,7 +1,7 @@
 /**
  * @file  packages/shared/test/trade-check-form.test.ts
  * @area  Tests
- * @what  Desk plan form (owner request, 30 Nov): validateLine field rules and the same ParsedLine as a typed line; the chosen expiry used for the checks; risk per trade checked only when the day has a stop-loss; today's loss limit (and no second chip from the standing rule); watch-outs from the report (traits, costliest cluster, strength) on the golden reports with no advice wording.
+ * @what  Desk plan form (owner request, 30 Nov; quantity only since 3 Dec): validateLine field rules and the same ParsedLine as a typed line; the chosen expiry used for the checks; risk per trade checked only when the day has a stop-loss; today's loss limit (and no second chip from the standing rule); watch-outs from the report (traits, costliest cluster, strength) on the golden reports with no advice wording.
  */
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
@@ -42,6 +42,18 @@ describe('the form', () => {
     expect(f({ note: 'x'.repeat(201) })).toContain('note');
     expect(validateLine({ underlying: 'RELIANCE', kind: 'EQ', side: 'sell', entry: '2500', sl: '2550', qty: '10' })).toMatchObject({ ok: true, qty: 10, lots: null, expiry: null });
     expect(form({ sl: '', target: '' }).ok).toBe(true);               // SL and target are optional
+  });
+  it('quantity only, no expiry (owner, 3 Dec 2026): the same checks as 1 lot on the nearest expiry', () => {
+    const q = validateLine({ underlying: 'NIFTY', kind: 'CE', strike: '24300', side: 'buy', entry: '120', sl: '90', target: '170', qty: '65' });
+    expect(q).toMatchObject({ ok: true, qty: 65, lots: null, expiry: null });
+    const a = check(q, contextFrom(base)), b = check(form(), contextFrom(base));
+    expect(a.features).toMatchObject({ dte: '1', expiry_kind: 'weekly' });             // the nearest open expiry
+    expect([a.qty, a.loss_at_sl]).toEqual([b.qty, b.loss_at_sl]);
+    expect(validateLine({ underlying: 'NIFTY', kind: 'FUT', side: 'sell', entry: '24300', qty: '75' })).toMatchObject({ ok: true, qty: 75 });   // not a lot multiple: the trader's own
+    const f = (o: Record<string, unknown>) => validateLine({ underlying: 'NIFTY', kind: 'CE', strike: '24300', side: 'buy', entry: '120', ...o }).errors.map((e) => e.field);
+    expect(f({ qty: '6.5' })).toContain('size');
+    expect(f({ qty: '0' })).toContain('size');
+    expect(f({})).toContain('size');
   });
   it('the chosen contract is the one checked (dte, weekly/monthly)', () => {
     expect(check(form(), contextFrom(base)).features).toMatchObject({ dte: '1', expiry_kind: 'weekly' });

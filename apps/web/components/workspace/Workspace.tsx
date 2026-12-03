@@ -31,12 +31,13 @@ import JourneyBar from './JourneyBar';
 import { journey } from '@pnl-lens/shared/journey';
 import type { PlanId } from '@pnl-lens/shared/pricing';
 import {
-  currentPlan, reportsLeft, expired, reportName, planEndedText, planName, filesFullText, dayLabel, st, UPLOAD_SUB, CONSENT_PROCESSING, CONSENT_RESEARCH,
+  currentPlan, reportsLeft, expired, reportName, ON_HOLD, planEndedText, planName, filesFullText, dayLabel, st, UPLOAD_SUB, CONSENT_PROCESSING, CONSENT_RESEARCH,
   type PlanRow, type HistoryItem, type CurrentReport,
 } from './model';
 
 const CURRENCIES = Object.keys(engine.CURSYM as Record<string, string>);
-const TABS = [['overview', 'Overview'], ['progress', 'Progress'], ['insights', 'Insights & fixes'], ['edge', 'Edge'], ['rewind', 'Rewind'], ['journal', 'Journal'], ['clusters', 'Clusters'], ['positions', 'Positions']] as const;
+const TABS = ([['overview', 'Overview'], ['progress', 'Progress'], ['insights', 'Insights & fixes'], ['edge', 'Edge'], ['rewind', 'Rewind'], ['journal', 'Journal'], ['clusters', 'Clusters'], ['positions', 'Positions']] as const)
+  .filter(([id]) => !ON_HOLD.has(id));
 type Lock = { title: string; text: string } | null;
 
 const money = (v: number, cur?: string | null) => { engine.setCurrency(cur || 'INR'); return engine.inr(v) as string; };
@@ -92,6 +93,16 @@ function UploadView({ plan, reports, setLock, source, prices }: { plan: PlanRow 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [preview, setPreview] = useState<AnalysisStatus | null>(null);
+  // "Check your files before you upload." sits behind an ⓘ next to the title (owner, 3 Dec 2026)
+  const [note, setNote] = useState(false);
+  const noteRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!note) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setNote(false); };
+    const away = (e: MouseEvent) => { if (!noteRef.current?.parentElement?.contains(e.target as Node)) setNote(false); };
+    document.addEventListener('keydown', key); document.addEventListener('mousedown', away);
+    return () => { document.removeEventListener('keydown', key); document.removeEventListener('mousedown', away); };
+  }, [note]);
   const canSave = !!plan && !expired(plan) && reportsLeft(plan) > 0;
 
   function pick(list: FileList | null) {
@@ -150,15 +161,20 @@ function UploadView({ plan, reports, setLock, source, prices }: { plan: PlanRow 
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); document.getElementById('file')?.click(); } }}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragEnter={(e) => { e.preventDefault(); setOver(true); }}
         onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files); }}>
-        <b id="dropTitle">Add up to {st(maxFiles)}</b>
+        <b id="dropTitle">Add up to {st(maxFiles)}
+          <button type="button" className="up-info" aria-label="Check your files before you upload" aria-expanded={note} aria-controls="upNote"
+            onClick={(e) => { e.stopPropagation(); setNote(!note); }} onKeyDown={(e) => e.stopPropagation()}>i</button>
+        </b>
+        {note && (
+          <div id="upNote" ref={noteRef} className="up-note up-pop" role="note" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+            <b>Check your files before you upload.</b>
+            <span className="plan-note"><b className="def">1 file = one P&amp;L statement or tradebook downloaded from your broker.</b> Each report in your plan holds up to {maxFiles} of them (for example, {maxFiles === 2 ? 'equity and F&O statements, or statements from two brokers' : 'statements from up to three brokers'}). Once a statement has been analysed its place is used, even if you remove it. Re-opening the same statement is always fine.</span>
+            <span>Reports can&apos;t be refunded once generated. If something genuinely goes wrong, write to <a href="mailto:support@pnllens.com">support@pnllens.com</a> and we&apos;ll respond promptly.</span>
+          </div>
+        )}
         <span className="muted">1 file = one P&amp;L statement or tradebook downloaded from your broker · Excel, CSV, PDF or Word · 10MB each</span>
         <div style={{ marginTop: 14 }}><span className="btn">Choose files</span></div>
         <input id="file" type="file" accept={ACCEPTED_EXT.join(',')} multiple hidden onChange={(e) => { pick(e.target.files); e.target.value = ''; }} />
-      </div>
-      <div className="up-note" role="note">
-        <b>Check your files before you upload.</b>
-        <span className="plan-note"><b className="def">1 file = one P&amp;L statement or tradebook downloaded from your broker.</b> Each report in your plan holds up to {maxFiles} of them (for example, {maxFiles === 2 ? 'equity and F&O statements, or statements from two brokers' : 'statements from up to three brokers'}). Once a statement has been analysed its place is used, even if you remove it. Re-opening the same statement is always fine.</span>
-        <span>Reports can&apos;t be refunded once generated. If something genuinely goes wrong, write to <a href="mailto:support@pnllens.com">support@pnllens.com</a> and we&apos;ll respond promptly.</span>
       </div>
       {picked.length > 0 && (
         <ul className="filelist">
@@ -211,7 +227,7 @@ function UploadView({ plan, reports, setLock, source, prices }: { plan: PlanRow 
           </div>
         </div>
       )}
-      <div className="up-hist"><div className="ws-side-h">Your reports</div><History reports={reports} /></div>
+      <div className="up-hist" data-your-reports><div className="ws-side-h">Your reports</div><History reports={reports} /></div>
     </section>
   );
 }

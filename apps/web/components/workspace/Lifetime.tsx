@@ -11,7 +11,7 @@ import { mergeReports, lifetimeCurrencies, type LifetimeReport } from '@pnl-lens
 import Edge from './Edge';
 import Rewind from './Rewind';
 import Journal from './Journal';
-import { reportName } from './model';
+import { reportName, ON_HOLD } from './model';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthLabel = (k: string) => `${MON[Number(k.slice(5, 7)) - 1]} ${k.slice(2, 4)}`;
@@ -31,6 +31,8 @@ function Curve({ trades }: { trades: any[] }) {
 }
 
 type RawReport = { id: string; title: string | null; createdAt: string; currency: string; trades: any[]; files?: string[] };
+
+const LT_TABS = ([['summary', 'Summary'], ['edge', 'Edge'], ['rewind', 'Rewind'], ['journal', 'Journal']] as const).filter(([id]) => !ON_HOLD.has(id));
 
 export default function LifetimeView({ reports }: { reports: RawReport[] }) {
   const all: LifetimeReport[] = useMemo(() => reports.map((r) => ({ id: r.id, name: reportName(r), createdAt: r.createdAt, currency: r.currency, trades: r.trades || [] })), [reports]);
@@ -61,11 +63,13 @@ export default function LifetimeView({ reports }: { reports: RawReport[] }) {
         </div>
       </div>
 
-      <nav className="tabs lt-tabs" role="tablist">
-        {([['summary', 'Summary'], ['edge', 'Edge'], ['rewind', 'Rewind'], ['journal', 'Journal']] as const).map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
-        ))}
-      </nav>
+      {LT_TABS.length > 1 && (
+        <nav className="tabs lt-tabs" role="tablist">
+          {LT_TABS.map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
+          ))}
+        </nav>
+      )}
 
       {tab === 'summary' && (
         <div className="rv-grid" data-lifetime-summary>

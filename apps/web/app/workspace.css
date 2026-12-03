@@ -220,3 +220,21 @@
 .rp-rename { max-width: 420px; margin-bottom: 6px; } .rp-rename .ws-hist-i { border: 1px solid var(--y-line); border-radius: var(--r); }
 
 .btn.plan-dl[disabled]{opacity:.75;cursor:progress}
+
+/* Owner feedback (3 Dec 2026): a larger upload title with an ⓘ that holds "Check your files", and "Your reports" in a yellow box */
+#drop { position: relative; }
+#drop #dropTitle { font-size: 22px; display: flex; align-items: center; gap: 10px; justify-content: center; margin-bottom: 6px; }
+#drop .up-pop b { display: inline; font-size: inherit; margin: 0; } #drop .up-pop b.def { display: block; margin-bottom: 2px; }
+#drop .up-pop > b:first-child { display: block; font-size: 14px; }
+.up-info { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1.5px solid var(--ink-3); background: none;
+  color: var(--ink-2); font: italic 700 13px/1 Georgia, 'Times New Roman', serif; cursor: pointer; flex: none; }
+.up-info:hover, .up-info[aria-expanded="true"] { border-color: var(--y); color: var(--y); }
+.up-info:focus-visible { outline: 2px solid var(--y); outline-offset: 2px; }
+.up-pop { position: absolute; z-index: 20; top: 84px; left: 50%; transform: translateX(-50%); width: min(600px, calc(100% - 24px)); margin: 0;
+  text-align: left; cursor: default; box-shadow: var(--shadow); border-color: var(--line-strong); background: var(--s2); }
+.up-hist { margin-top: 32px; border: 1px solid var(--y); border-radius: var(--r); padding: 16px 18px; }
+.up-hist .ws-side-h { font-size: 14px; color: var(--ink); padding-bottom: 8px; }
+.up-hist .ws-hist { max-width: none; font-size: 16px; }
+.up-hist .ws-hist-m { font-size: 13px; }
+.up-hist .ws-hist-open { grid-template-columns: 56px minmax(0, 1fr) 36px; }
+@media (max-width: 900px) { .up-hist .ws-side-h { display: block; } }

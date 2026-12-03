@@ -114,7 +114,7 @@ function finish(out: ParsedLine): ParsedLine {
   if ((out.kind === 'CE' || out.kind === 'PE') && out.strike == null) err('strike', 'Write the strike, e.g. 24300.');
   if (!out.side) err('side', 'Choose buy or sell.');
   if (out.entry == null) err('entry', 'Write the entry price.');
-  if (out.lots == null && out.qty == null) err('size', out.kind === 'EQ' ? 'Write the quantity, e.g. 10.' : 'Write the lots, e.g. 1.');
+  if (out.lots == null && out.qty == null) err('size', out.kind === 'EQ' ? 'Write the quantity, e.g. 10.' : 'Write the quantity, e.g. 65 (or lots, e.g. 1 lot).');
   if (out.lots != null && (!Number.isInteger(out.lots) || out.lots <= 0)) err('size', 'Lots must be a whole number.');
   if (out.qty != null && out.qty <= 0) err('size', 'Quantity must be more than 0.');
   if (out.entry != null && out.sl != null && out.side) {
@@ -157,8 +157,12 @@ export function validateLine(f: LineFields, opts: { expiries?: string[] } = {}):
   out.entry = num(f.entry, 'entry', 'The entry');
   out.sl = num(f.sl, 'sl', 'The stop-loss');
   out.target = num(f.target, 'target', 'The target');
-  if (out.kind === 'EQ') out.qty = num(f.qty, 'size', 'The quantity');
-  else out.lots = num(f.lots, 'size', 'The lots');
+  // the Desk's form asks for the quantity for every type (owner, 3 Dec 2026); lots still work for older clients
+  const hasQty = f.qty != null && String(f.qty).trim() !== '';
+  if (out.kind === 'EQ' || hasQty) {
+    out.qty = num(f.qty, 'size', 'The quantity');
+    if (out.qty != null && !Number.isInteger(out.qty)) { err('size', 'The quantity must be a whole number.'); out.qty = null; }
+  } else out.lots = num(f.lots, 'size', 'The lots');
   if (out.kind !== 'EQ' && f.expiry) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f.expiry) || (opts.expiries && !opts.expiries.includes(f.expiry))) err('expiry', 'Choose one of the open expiries.');
     else out.expiry = f.expiry;

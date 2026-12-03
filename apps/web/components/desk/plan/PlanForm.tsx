@@ -1,7 +1,7 @@
 /**
  * @file  apps/web/components/desk/plan/PlanForm.tsx
  * @area  Pages
- * @what  The Desk's add-a-trade form (owner request, 30 Nov): instrument (searchable list of indices and the instruments you traded, or any symbol), type, strike, expiry from the exchange calendar, buy/sell, entry, stop-loss, target, lots or qty (with the lot size), time and a note; inline field checks; a live preview (risk at SL, reward, R:R and the Trade Check chips). Also used, shorter, to log a trade that was not in the plan.
+ * @what  The Desk's add-a-trade form (owner request, 30 Nov): instrument (searchable list of indices and the instruments you traded, or any symbol), type, strike, buy/sell, entry, stop-loss, target, quantity (the lot size shown; no expiry or lots boxes since 3 Dec: the nearest open expiry is used and shown), time and a note; inline field checks; a live preview (risk at SL, reward, R:R and the Trade Check chips). Also used, shorter, to log a trade that was not in the plan.
  */
 'use client';
 import { useEffect, useMemo, useState } from 'react';
@@ -36,18 +36,18 @@ export default function PlanForm({ d, mode, initial, editingId = null, busy, onS
   const touch = (f: LineField) => setShown((s) => new Set(s).add(f));
   const u = v.underlying.trim().toUpperCase();
   const lot = d.context.lots[u] ?? null;
-  const opts = useMemo(() => (v.kind === 'EQ' || !u ? [] : expiriesFor(d, u, v.kind)), [d, u, v.kind]);
+  // no expiry box: options and futures are checked against the nearest open contract, shown in the preview
+  const nearest = useMemo(() => (v.kind === 'EQ' || !u ? null : expiriesFor(d, u, v.kind)[0] ?? null), [d, u, v.kind]);
 
-  // an index defaults to a call, anything else to equity, until the trader picks a type; the nearest expiry is chosen
+  // an index defaults to a call, anything else to equity, until the trader picks a type (checked against the nearest expiry)
   const pickUnderlying = (val: string) => {
     const up = val.trim().toUpperCase();
-    setV((x) => ({ ...x, underlying: val, kind: kindTouched || !up ? x.kind : INDEXES.has(up) ? 'CE' : 'EQ', expiry: '' }));
+    setV((x) => ({ ...x, underlying: val, kind: kindTouched || !up ? x.kind : INDEXES.has(up) ? 'CE' : 'EQ' }));
   };
-  useEffect(() => { if (opts.length && !opts.some((o) => o.expiry === v.expiry)) set('expiry', opts[0].expiry); }, [opts]);
 
-  const parsed = useMemo(() => validateLine(toFields(v), { expiries: opts.length ? opts.map((o) => o.expiry) : undefined }), [v, opts]);
+  const parsed = useMemo(() => validateLine(toFields(v)), [v]);
   // a journal trade needs what was traded, not the plan's prices
-  const errors = mode === 'journal' ? parsed.errors.filter((e) => ['underlying', 'kind', 'side', 'strike', 'expiry'].includes(e.field)) : parsed.errors;
+  const errors = mode === 'journal' ? parsed.errors.filter((e) => ['underlying', 'kind', 'side', 'strike'].includes(e.field)) : parsed.errors;
   const ok = errors.length === 0;
   const errOf = (f: LineField) => (tried || shown.has(f) ? errors.find((e) => e.field === f)?.message : undefined);
 
@@ -67,7 +67,7 @@ export default function PlanForm({ d, mode, initial, editingId = null, busy, onS
     if (!ok) return;
     const p = pnl.trim() === '' ? null : Number(pnl.replace(/[,₹\s]/g, '').replace(/^−/, '-'));
     if (await onSubmit(toFields(v), { pnl: Number.isFinite(p) ? p : null })) {
-      setV((x) => ({ ...emptyForm(), underlying: editingId ? '' : x.underlying, kind: editingId ? 'CE' : x.kind, expiry: editingId ? '' : x.expiry }));
+      setV((x) => ({ ...emptyForm(), underlying: editingId ? '' : x.underlying, kind: editingId ? 'CE' : x.kind }));
       setShown(new Set()); setTried(false); setPnl('');
     }
   };
@@ -89,14 +89,6 @@ export default function PlanForm({ d, mode, initial, editingId = null, busy, onS
         {(v.kind === 'CE' || v.kind === 'PE') && (
           <F f="strike" htmlFor={id('strike')} label="Strike" err={errOf('strike')}>
             <input id={id('strike')} className="field" inputMode="decimal" placeholder="24300" value={v.strike} onChange={(e) => set('strike', e.target.value)} onBlur={() => touch('strike')} />
-          </F>
-        )}
-        {v.kind !== 'EQ' && (
-          <F f="expiry" htmlFor={id('expiry')} label="Expiry" err={errOf('expiry')}>
-            <select id={id('expiry')} className="field" value={v.expiry} onChange={(e) => set('expiry', e.target.value)} disabled={!opts.length}>
-              {!opts.length && <option value="">Nearest</option>}
-              {opts.map((o) => <option key={o.expiry} value={o.expiry}>{expiryLabel(o.expiry)} · {o.kind}</option>)}
-            </select>
           </F>
         )}
         <div className={`tc-f tc-f-side${errOf('side') ? ' bad' : ''}`} role="radiogroup" aria-label="Side">
@@ -123,15 +115,9 @@ export default function PlanForm({ d, mode, initial, editingId = null, busy, onS
             </F>
           </>
         )}
-        {v.kind === 'EQ' ? (
-          <F f="qty" htmlFor={id('qty')} label="Qty" err={errOf('size')}>
-            <input id={id('qty')} className="field" inputMode="numeric" placeholder="10" value={v.qty} onChange={(e) => set('qty', e.target.value)} onBlur={() => touch('size')} />
-          </F>
-        ) : (
-          <F f="lots" htmlFor={id('lots')} label={lot ? `Lots · ×${lot}` : 'Lots'} err={errOf('size')}>
-            <input id={id('lots')} className="field" inputMode="numeric" placeholder="1" value={v.lots} onChange={(e) => set('lots', e.target.value)} onBlur={() => touch('size')} />
-          </F>
-        )}
+        <F f="qty" htmlFor={id('qty')} label={v.kind !== 'EQ' && lot ? `Qty · lot size ${lot}` : 'Qty'} err={errOf('size')}>
+          <input id={id('qty')} className="field" inputMode="numeric" placeholder={v.kind !== 'EQ' && lot ? String(lot) : '10'} value={v.qty} onChange={(e) => set('qty', e.target.value)} onBlur={() => touch('size')} />
+        </F>
         {mode === 'plan' ? (
           <>
             <F f="time" htmlFor={id('time')} label="Time (optional)" err={errOf('time')}>
@@ -158,7 +144,8 @@ export default function PlanForm({ d, mode, initial, editingId = null, busy, onS
       {mode === 'plan' && parsed.ok && (
         <div className="tc-preview" data-desk-preview>
           <div className="tc-metrics">
-            <span>Qty <b>{qty ?? '—'}</b>{parsed.lots != null && lot ? <small> ({parsed.lots} × {lot})</small> : null}</span>
+            <span>Qty <b>{qty ?? '—'}</b></span>
+            {nearest && <span data-nearest-expiry>Expiry <b>{expiryLabel(nearest.expiry)}</b> <small>nearest</small></span>}
             <span>Risk at SL <b>{preview?.loss_at_sl != null ? inr(preview.loss_at_sl, false) : 'No SL'}</b></span>
             <span>Reward at target <b>{reward != null ? inr(reward, false) : '—'}</b></span>
             <span>R:R <b>{ratio != null ? `1 : ${ratio.toFixed(1)}` : '—'}</b></span>

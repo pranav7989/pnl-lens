@@ -39,12 +39,10 @@ test('lifetime: one report → needs two; then the same statement twice counts o
   await expect(lt.locator('[data-lifetime-reports] li')).toHaveCount(3);
   await expect(lt.locator('[data-lifetime-reports] li').nth(1)).toContainText('0 of 96 trades new');
 
-  await lt.getByRole('tab', { name: 'Edge' }).click();
-  await expect(page.locator('[data-edge] [data-verdict]')).toBeVisible();
-  await lt.getByRole('tab', { name: 'Rewind' }).click();
-  await expect(page.locator('[data-rewind] [data-actual]')).toBeVisible();
+  // Edge, Rewind and Journal are on hold (owner, 3 Dec 2026): Summary only, no tab bar
+  await expect(lt.getByRole('tab')).toHaveCount(0);
+  await expect(lt.locator('[data-lifetime-summary]')).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 860 });
-  await lt.getByRole('tab', { name: 'Summary' }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });

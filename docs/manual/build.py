@@ -6,6 +6,12 @@
 # site's own tokens and are styled by apps/web/app/manual.css (classes prefixed mn-). Re-run after changing features.
 import html, pathlib
 
+ON_HOLD = {'edge', 'rewind', 'journal'}
+TABS = [t for t in [('overview', 'Overview', 'the headline numbers'), ('progress', 'Progress', 'score, level, habits over time'),
+  ('insights', 'Insights &amp; fixes', 'leaks and what to change'), ('edge', 'Edge', 'skill or luck, risk, comparisons'),
+  ('rewind', 'Rewind', 'replay with different rules'), ('journal', 'Journal', 'notes on your trades'),
+  ('clusters', 'Clusters', 'when and how you trade'), ('positions', 'Positions', 'every trade in a table')] if t[0] not in ON_HOLD]
+NUM = {5: 'five', 6: 'six', 7: 'seven', 8: 'eight'}
 OUT = pathlib.Path(__file__).parent
 
 R = {
@@ -48,7 +54,9 @@ def esc(s): return html.escape(s, quote=True)
 def build(key):
   r = R[key]; c = r['c']; india = key == 'IN'
   sec = []   # (id, title, html)
-  def S(id_, title, body): sec.append((id_, title, body))
+  # Edge, Rewind and Journal are on hold for this iteration (owner, 3 Dec 2026): their sections are left out; empty ON_HOLD to bring them back
+  def S(id_, title, body):
+    if id_ not in ON_HOLD: sec.append((id_, title, body))
 
   S('welcome', 'Welcome to PnL Lens', f'''
 <p class="mn-lead">PnL Lens reads the statement you download from your broker and shows you, in plain words, what is making and losing you money: your habits, your timing, your costs and your discipline.</p>
@@ -57,7 +65,7 @@ def build(key):
 <h3>How it works</h3>
 <ol class="mn-steps"><li><b>Download</b> your P&amp;L statement or tradebook from your broker (Excel, CSV, PDF or Word).</li>
 <li><b>Upload</b> it on PnL Lens and tick the consent box.</li>
-<li><b>Read your report</b>: eight tabs from a quick overview to a deep dive, a 30-day plan you can download, and tools to replay, journal and track your trading.</li></ol>
+<li><b>Read your report</b>: {NUM[len(TABS)]} tabs from a quick overview to every trade, a 30-day plan you can download, and the Desk to plan your day.</li></ol>
 <p class="mn-small">{r['site_note']}</p>''')
 
   S('account', 'Your account', f'''
@@ -113,12 +121,9 @@ def build(key):
 <p>The left side lists each statement as a tab with its own dashboard, plus <b>All files</b> for the combined view. Use <b>+ Add statement</b> to add another file (up to your plan's limit, while the plan is valid and while the original files are still stored, 30 days), and <b>×</b> to take one out.</p>
 <h3>View-only by design</h3>
 <p>Reports are for viewing in PnL Lens. There is no CSV or PDF download of the report, and printing is blocked. The one download is your 30-day plan.</p>
-<h3>The eight tabs</h3>
+<h3>The {NUM[len(TABS)]} tabs</h3>
 <div class="mn-tabs">
-<a href="#overview"><b>Overview</b><span>the headline numbers</span></a><a href="#progress"><b>Progress</b><span>score, level, habits over time</span></a>
-<a href="#insights"><b>Insights &amp; fixes</b><span>leaks and what to change</span></a><a href="#edge"><b>Edge</b><span>skill or luck, risk, comparisons</span></a>
-<a href="#rewind"><b>Rewind</b><span>replay with different rules</span></a><a href="#journal"><b>Journal</b><span>notes on your trades</span></a>
-<a href="#clusters"><b>Clusters</b><span>when and how you trade</span></a><a href="#positions"><b>Positions</b><span>every trade in a table</span></a>
+{''.join(f'<a href="#{t}"><b>{n}</b><span>{d}</span></a>' for t, n, d in TABS)}
 </div>''')
 
   S('overview', 'Overview tab', f'''
@@ -253,7 +258,6 @@ def build(key):
 <p>With two or more reports, the dashboard shows <b>All my trading</b>: one picture of all your reports together.</p>
 <ul><li>A trade that appears in more than one report (the same statement uploaded twice, or overlapping periods) is counted <b>once</b>, and the page says how many were repeated.</li>
 <li><b>Summary</b>: net P&amp;L, trades, % won, average trade, best and worst month, a lifetime P&amp;L curve, results by month, and <b>what each report added</b>.</li>
-<li><b>Edge</b>, <b>Rewind</b> and <b>Journal</b> work on all your trades together.</li>
 <li>Reports in different currencies are never mixed; switch between them at the top.</li></ul>''')
 
   S('desk', 'The Desk', f'''
@@ -265,7 +269,7 @@ def build(key):
 <h3>Your watch-outs</h3>
 <p>With an active plan and a report, the Desk shows what your latest report found, in the same words: your two strongest <b>behavioural traits</b> (for example “Moving the goalposts · 9 positions lost more than half their value before being closed.”), the <b>cluster that cost you most</b> (for example a type of option, a weekday or a premium range), and <b>what's working</b>. The header names the report and links to it; upload a newer statement to update it.</p>
 <h3>Trade plan for the day</h3>
-<p>The trade plan comes with an active plan; you don't need to upload a statement first (without one, the checks on your own history wait for your first report). Until you add a trade, the Desk says <b>“No trade plan added for today.”</b> Add each trade with the form: pick the <b>instrument</b> (indices first, then what you have traded, or type any symbol), the <b>type</b> (call, put, future or equity), the <b>strike</b> and the <b>expiry</b> (from the exchange calendar), <b>Buy</b> or <b>Sell</b>, then the <b>entry</b>, <b>stop-loss</b> and <b>target</b>, and the <b>lots</b> (the lot size is shown) or quantity, with an optional time and a note on why. Anything that doesn't add up is pointed out under the box. Before you add it you see the risk at the stop-loss, the reward at the target, the reward-to-risk and the checks:</p>
+<p>The trade plan comes with an active plan; you don't need to upload a statement first (without one, the checks on your own history wait for your first report). Until you add a trade, the Desk says <b>“No trade plan added for today.”</b> Add each trade with the form: pick the <b>instrument</b> (indices first, then what you have traded, or type any symbol), the <b>type</b> (call, put, future or equity), the <b>strike</b>, <b>Buy</b> or <b>Sell</b>, then the <b>entry</b>, <b>stop-loss</b> and <b>target</b>, and the <b>quantity</b> (the lot size is shown as a guide; options and futures are checked against the nearest expiry, shown before you add), with an optional time and a note on why. Anything that doesn't add up is pointed out under the box. Before you add it you see the risk at the stop-loss, the reward at the target, the reward-to-risk and the checks:</p>
 <ul><li><b>✕</b>: the trade breaks one of your own rules or limits, for example “No option buys on expiry day”, “Over your risk per trade” or “Over today's loss limit”.</li>
 <li><b>! / ✓ Your history</b>: how trades like this went for you before, with trades and period.</li></ul>
 <p>Added trades appear in <b>Today's plan</b>, a table with entry, SL, target, quantity, risk at SL, reward-to-risk, the checks (click them to read) and the status. The <b>⋯</b> menu on each row has <b>Edit</b>, <b>Mark taken</b> (with the result), <b>Mark not taken</b>, <b>Keep anyway</b> (with one line on why) and <b>Remove</b>.</p>

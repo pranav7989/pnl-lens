@@ -9,6 +9,7 @@ import { signIn, givePlan, sql, FIX } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 test.skip(({ browserName }) => browserName === 'webkit', 'Secure cookie over plain http');
+test.skip(true, 'Rewind is on hold for this iteration (owner, 3 Dec 2026): the tab is hidden; remove this line when it comes back');
 
 const email = `rewind-${Date.now()}@e2e.local`;
 

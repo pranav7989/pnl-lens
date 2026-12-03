@@ -50,7 +50,7 @@ export default function DeskPlan({ initial, tradingDay = true }: { initial: Desk
     setD({ ...d, checklist: items });
     await api(`/desk/checklist/${date}`, { method: 'PUT', body: { items } });
   });
-  const edit = (l: Line) => { setEditing({ id: l.id, values: fromParsed(l.parsed) }); formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  const edit = (l: Line) => { setEditing({ id: l.id, values: fromParsed(l.parsed, d.context.lots) }); formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   const live = d.lines.filter((l) => l.decision !== 'removed');
 
   return (

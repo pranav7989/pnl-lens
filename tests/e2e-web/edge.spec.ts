@@ -9,7 +9,8 @@ import { signIn, givePlan, sql, FIX } from './helpers';
 
 test.skip(({ browserName }) => browserName === 'webkit', 'Secure cookie over plain http');
 
-test('Edge: skill-or-luck verdict, the next 100 trades and capital %, stable across reloads', async ({ page }) => {
+// on hold for this iteration (owner, 3 Dec 2026): the tab is hidden; un-skip when it comes back
+test.skip('Edge: skill-or-luck verdict, the next 100 trades and capital %, stable across reloads', async ({ page }) => {
   const email = `edge-${Date.now()}@e2e.local`;
   await signIn(page, email, '/upload');
   givePlan(email);
@@ -77,7 +78,8 @@ test('drill-down: a cluster row opens Positions filtered to exactly its trades, 
   await expect(page.locator('#ptable tr.tot')).not.toContainText(`${n} positions`);
 });
 
-test('how you compare: waits for 50 traders, then shows where the report sits', async ({ page }) => {
+// on hold for this iteration (owner, 3 Dec 2026): the tab is hidden; un-skip when it comes back
+test.skip('how you compare: waits for 50 traders, then shows where the report sits', async ({ page }) => {
   const email = `compare-${Date.now()}@e2e.local`;
   await signIn(page, email, '/upload');
   givePlan(email);

@@ -218,10 +218,11 @@ After testing, the owner asked (30 Nov) for a form instead of a typed line, a cl
 - **Form** (`components/desk/plan/PlanForm.tsx`):
   - instrument (searchable list: the indices, then the instruments the trader traded, or any symbol);
   - type (call / put / future / equity; an index starts as a call);
-  - strike; expiry (the open contracts from the expiry calendar, nearest first); buy / sell;
-  - entry, stop-loss, target; lots (with the lot size) or qty; an optional time and note.
+  - strike; buy / sell;
+  - entry, stop-loss, target; qty (the trader's own number; the lot size is shown); an optional time and note.
+  - Since 3 Dec 2026 (owner) there is no expiry or lots box: options and futures are checked against the nearest open expiry, which the preview shows. The API still takes `lots` and `expiry` from older clients and typed lines.
   - `validateLine()` (shared with the API) checks the fields and shows errors under each one.
-  - A live preview shows qty, risk at SL, reward at target, R:R and the chips.
+  - A live preview shows qty, the nearest expiry, risk at SL, reward at target, R:R and the chips.
 
   The same form, shorter, logs a trade not in the plan.
 - **Table** (`PlanTable.tsx`):

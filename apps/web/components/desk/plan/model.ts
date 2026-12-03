@@ -22,20 +22,21 @@ export interface DeskPlanData {
 
 export type Kind = 'CE' | 'PE' | 'FUT' | 'EQ';
 export interface FormValues { underlying: string; kind: Kind; strike: string; expiry: string; side: 'buy' | 'sell' | ''; entry: string; sl: string; target: string; lots: string; qty: string; time: string; note: string }
-export const emptyForm = (): FormValues => ({ underlying: '', kind: 'CE', strike: '', expiry: '', side: '', entry: '', sl: '', target: '', lots: '1', qty: '', time: '', note: '' });
+export const emptyForm = (): FormValues => ({ underlying: '', kind: 'CE', strike: '', expiry: '', side: '', entry: '', sl: '', target: '', lots: '', qty: '', time: '', note: '' });
 export const INDEXES = new Set(['NIFTY', 'BANKNIFTY', 'FINNIFTY', 'MIDCPNIFTY', 'SENSEX']);
 const BSE = new Set(['SENSEX', 'BANKEX']);
 
-/** the form -> what the shared validator and the API take */
+/** the form -> what the shared validator and the API take; the form asks for the quantity only, no expiry or lots (owner, 3 Dec 2026):
+ *  options and futures are checked against the nearest open expiry */
 export const toFields = (v: FormValues): LineFields => ({
-  underlying: v.underlying, kind: v.kind, strike: v.strike, expiry: v.kind === 'EQ' ? null : v.expiry || null, side: v.side || null,
-  entry: v.entry, sl: v.sl, target: v.target, lots: v.kind === 'EQ' ? null : v.lots, qty: v.kind === 'EQ' ? v.qty : null, time: v.time || null, note: v.note || null,
+  underlying: v.underlying, kind: v.kind, strike: v.strike, expiry: null, side: v.side || null,
+  entry: v.entry, sl: v.sl, target: v.target, lots: null, qty: v.qty, time: v.time || null, note: v.note || null,
 });
-/** a stored line back into the form (Edit) */
-export const fromParsed = (p: ParsedLine): FormValues => ({
-  underlying: p.underlying ?? '', kind: p.kind, strike: p.strike != null ? String(p.strike) : '', expiry: p.expiry ?? '', side: p.side ?? '',
+/** a stored line back into the form (Edit); a line written in lots comes back as its quantity */
+export const fromParsed = (p: ParsedLine, lots: Record<string, number> = {}): FormValues => ({
+  underlying: p.underlying ?? '', kind: p.kind, strike: p.strike != null ? String(p.strike) : '', expiry: '', side: p.side ?? '',
   entry: p.entry != null ? String(p.entry) : '', sl: p.sl != null ? String(p.sl) : '', target: p.target != null ? String(p.target) : '',
-  lots: p.lots != null ? String(p.lots) : '1', qty: p.qty != null ? String(p.qty) : '', time: p.time ?? '', note: p.note ?? '',
+  lots: '', qty: String(qtyOf(p, lots) ?? ''), time: p.time ?? '', note: p.note ?? '',
 });
 
 /** the open contracts for an instrument (futures: monthly), nearest first */

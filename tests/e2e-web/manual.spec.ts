@@ -16,13 +16,15 @@ test('manual: India and Global editions, contents, edition switch, no sideways s
   await expect(page.locator('#desk')).toContainText('Trade plan for the day');
   await expect(page.locator('#desk')).toContainText('Your own history, not advice.');
   await expect(page.locator('#progress')).toContainText('Your plan vs actual');
-  await page.locator('.mn-toc').getByRole('link', { name: 'Rewind tab' }).click();
-  await expect(page).toHaveURL(/#rewind$/);
+  await page.locator('.mn-toc').getByRole('link', { name: 'Clusters tab' }).click();
+  await expect(page).toHaveURL(/#clusters$/);
+  // on hold (owner, 3 Dec 2026)
+  for (const t of ['Edge tab', 'Rewind tab', 'Journal tab']) await expect(page.locator('.mn-toc').getByRole('link', { name: t })).toHaveCount(0);
   await page.getByRole('link', { name: 'Read the Global edition ($)' }).click();
   await expect(page.locator('[data-manual="global"]')).toBeVisible();
   await expect(page.locator('#plans')).toContainText('$19');
   await expect(page.locator('#desk')).toContainText('on the Global site the watch-outs');
-  await expect(page.locator('#edge')).not.toContainText('Market context');
+  await expect(page.locator('#edge')).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 860 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });

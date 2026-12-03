@@ -172,16 +172,19 @@ test('trade plan form: dropdowns, table, risk per trade, today\'s loss limit, ro
   await expect(card.locator('[data-no-plan]')).toContainText('No trade plan added for today.');
 
   const form = card.locator('[data-plan-form="plan"]');
-  const addTrade = async (o: { strike: string; entry: string; sl?: string; target?: string; lots?: string }) => {
+  // the form asks for the quantity only: no expiry or lots boxes (owner, 3 Dec 2026); the nearest expiry is shown in the preview
+  await expect(form.locator('#plan-expiry, #plan-lots')).toHaveCount(0);
+  const addTrade = async (o: { strike: string; entry: string; sl?: string; target?: string; qty?: string }) => {
     await page.fill('#plan-underlying', 'NIFTY');
     await expect(page.locator('#plan-kind')).toHaveValue('CE');                       // an index starts as a call
     await page.fill('#plan-strike', o.strike);
-    await expect(page.locator('#plan-expiry')).toHaveValue(day);                     // the nearest open expiry
     await form.getByRole('radio', { name: 'Buy' }).click();
     await page.fill('#plan-entry', o.entry);
     await page.fill('#plan-sl', o.sl ?? '');
     await page.fill('#plan-target', o.target ?? '');
-    await page.fill('#plan-lots', o.lots ?? '1');
+    await expect(form.getByText('Qty · lot size 65')).toBeVisible();
+    await page.fill('#plan-qty', o.qty ?? '65');
+    await expect(card.locator('[data-nearest-expiry]')).toContainText(`${Number(day.slice(8, 10))} `);  // the nearest open expiry
     await form.getByRole('button', { name: 'Add trade' }).click();
   };
   // a field the form can't accept is pointed at, nothing is added
