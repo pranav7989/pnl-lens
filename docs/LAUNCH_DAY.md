@@ -143,7 +143,8 @@ PRs #1–#48 on `pranav7989/pnl-lens` are stacked on top of each other, and `mai
 PR, **the launch PR** (branch `launch` on `voleti-surya/pnl-lens`), contains every one of them plus the launch work.
 
 Pranav:
-1. Opens the launch PR (base `main`) and waits for the **ci** check to be green.
+1. Opens the launch PR, https://github.com/pranav7989/pnl-lens/pull/49, and checks that CI is green. CI runs on the
+   fork: https://github.com/voleti-surya/pnl-lens/actions → the newest **ci** run on branch `launch`.
 2. Clicks the arrow next to the merge button → **Create a merge commit** → **Confirm merge**. Do not squash: squashing
    would rewrite all the earlier commits.
 3. Closes PRs #1–#48 with the comment "Included in the launch PR".
