@@ -4,3 +4,11 @@ node_modules
 .env
 .env.local
 *.tsbuildinfo
+dist
+test-results/
+playwright-report/
+infra/certs/
+.deploy/
+.load/
+.backup/
+.restore/
