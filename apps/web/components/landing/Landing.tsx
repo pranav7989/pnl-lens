@@ -12,6 +12,7 @@ import { LogoMark } from '@/components/brand/Logo';
 import Social from './Social';
 import Instagram from './Instagram';
 import BlogPreview from './BlogPreview';
+import InterestButton from '@/components/launch/InterestButton';
 import type { BlogCard } from '@/lib/blog';
 import { siteFor } from '@pnl-lens/shared/site';
 import { durationLabel, reportsBullet, validityBullet, REPORTS_KEPT, type Plan } from '@pnl-lens/shared/pricing';
@@ -131,7 +132,10 @@ const faq = (single: string, snapshot: string, region: Region) => [
   ['What is the refund policy?', 'Reports cannot be refunded once they have been generated. If something genuinely goes wrong, write to support@pnllens.com. We take responsibility and respond promptly.'],
 ];
 
-export default function Landing({ signedIn, plans, region = 'IN', posts = [] }: { signedIn: boolean; plans: PlanCard[]; region?: Region; posts?: BlogCard[] }) {
+/** Launch (27 Dec 2026): while sign-in (SIGNIN_MODE=invite) or payments (PAYMENTS_MODE=off) are not open, the page says so and offers "I'm interested". */
+export interface ComingSoon { login: boolean; payments: boolean }
+
+export default function Landing({ signedIn, plans, region = 'IN', posts = [], soon = { login: false, payments: false } }: { signedIn: boolean; plans: PlanCard[]; region?: Region; posts?: BlogCard[]; soon?: ComingSoon }) {
   const LEDGER = LEDGERS[region], inr = money(region), SOURCES = SOURCES_BY[region], MARQUEE = SOURCES.flatMap((g) => g.items);
   const other = region === 'IN' ? { href: '/?region=global', label: 'Global site' } : { href: '/?region=in', label: 'India site' };
   const start = signedIn ? '/upload' : '/login?next=/upload';
@@ -175,6 +179,7 @@ export default function Landing({ signedIn, plans, region = 'IN', posts = [] }: 
               <a className="lp-btn lg" href={start}>Analyse my trades</a>
               <a className="lp-btn lg ghost" href="#pricing" data-see-plans>See plans · from {priceOf('single')}</a>
             </div>
+            {(soon.login || soon.payments) && <p className="lp-soon" role="note">{soon.login && soon.payments ? 'Login and payments coming soon' : soon.login ? 'Login coming soon' : 'Payments coming soon'}. <a href={soon.login ? '/login' : '#pricing'}>I’m interested</a></p>}
             <p className="lp-trustline">Private and encrypted <span>/</span> Any broker, any market <span>/</span> No tips or signals <span>/</span> <a href="#report">See a sample report</a></p>
           </div>
           <figure className="lp-scan" aria-label="Example: PnL Lens reviewing a week of trades">
@@ -233,7 +238,10 @@ export default function Landing({ signedIn, plans, region = 'IN', posts = [] }: 
                   <p className="lp-plan-tag">{c.tag}</p>
                   <p className="lp-plan-price"><b>{p.price.label}</b><span>{durationLabel(p)}</span></p>
                   <ul>{planBullets(p).map((f) => <li key={f}>{f}</li>)}</ul>
-                  <a className={`lp-btn block ${p.id === 'progress' ? '' : 'ghost'}`} href={`${start}${start.includes('?') ? '&' : '?'}plan=${p.id}`}>{c.cta}</a>
+                  {soon.payments
+                    ? <><button type="button" className="lp-btn block ghost" disabled>Payments coming soon</button>
+                        <InterestButton kind="payments" plan={p.id} region={region === 'IN' ? 'IN' : 'GLOBAL'} primary={p.id === 'progress'} landing /></>
+                    : <a className={`lp-btn block ${p.id === 'progress' ? '' : 'ghost'}`} href={`${start}${start.includes('?') ? '&' : '?'}plan=${p.id}`}>{c.cta}</a>}
                 </div>
               );
             })}

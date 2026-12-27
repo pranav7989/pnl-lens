@@ -89,6 +89,8 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       PAYMENTS_MODE: "off"
+      SIGNIN_MODE: ${SIGNIN_MODE:-open}         # invite = launch gate (only SIGNIN_ALLOWLIST and owner/admin may sign in; needs the e2e overlay's AUTH_MODE=jwt)
+      SIGNIN_ALLOWLIST: ${SIGNIN_ALLOWLIST:-}
       EXPOSE_OPENAPI: "true"                  # dev only: GET /api/v1/openapi.json
       MARKETIQ_URL: http://marketiq:8000      # private Market IQ data service (docs/MARKET_IQ.md)
       MARKETIQ_INTERNAL_KEY: ${MARKETIQ_INTERNAL_KEY:?run npm run stack:env}

@@ -1,6 +1,6 @@
 # @file  .github/workflows/deploy.yml
 # @area  Ops
-# @what  On a v* tag: build the four images, push them to GHCR, then SSH to the VM and run infra/scripts/deploy.sh <tag> (rolls back by itself on failure).
+# @what  On a v* tag: build the five images, push them to GHCR, then SSH to the VM and run infra/scripts/deploy.sh <tag> (rolls back by itself on failure).
 #
 # Repository secrets: DEPLOY_HOST, DEPLOY_USER (deploy), DEPLOY_SSH_KEY (private key of a key in the deploy user's
 # authorized_keys), DEPLOY_KNOWN_HOSTS (output of `ssh-keyscan -t ed25519 <host>`). Environment "production" can
@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 40
     strategy:
       matrix:
-        service: [web, api, worker, tools]
+        service: [web, api, worker, tools, marketiq]
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3

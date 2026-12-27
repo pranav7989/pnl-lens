@@ -17,6 +17,7 @@ Start here. Every source file starts with a 3-line header (`@file`, `@area`, `@w
 | 9 | `docs/DEPLOYMENT_VM.md` | Production: DigitalOcean Droplet + Spaces + Cloudflare, step by step |
 | 10 | `docs/RUNBOOK.md` | Operating production: deploy, roll back, backups, restore, rotate secrets and keys, faults |
 | 11 | `docs/GO_LIVE_CHECKLIST.md` | What is left before launch (owner tasks, dated items, legal) |
+| 11b | `docs/LAUNCH_DAY.md` | Launch day step by step (DigitalOcean + Cloudflare), with login and payments "coming soon" and the interest count |
 | 12 | `docs/PRIVACY_NOTES.md` | What is stored, where, for how long, who can read it (basis for the privacy policy) |
 | 13 | `docs/PAYMENTS_RAZORPAY.md` | Payment modes and the Razorpay integration |
 | 14 | `docs/LOAD_TEST.md` · `docs/RESTORE_DRILL.md` | Load-test results and the backup/restore rehearsal |
@@ -86,7 +87,7 @@ npm workspaces monorepo (backend-v2). Run every command from the repo root.
 ## 5. Every file
 
 <!-- FILES:START -->
-_Generated from file headers by `npm run docs:index` — 436 files._
+_Generated from file headers by `npm run docs:index` — 441 files._
 
 ### Pages
 
@@ -132,10 +133,11 @@ _Generated from file headers by `npm run docs:index` — 436 files._
 
 | File | What it does |
 |---|---|
+| `apps/api/src/lib/signin-gate.ts` | Launch gate (SIGNIN_MODE=invite): only SIGNIN_ALLOWLIST emails and existing owner/admin accounts may sign in; everyone else sees "Login coming soon". |
 | `apps/api/src/routes/auth.ts` | Sign-in: email + password (a one-time code proves the email first and resets a forgotten password), email code request/verify, Google start/callback, logout. |
 | `apps/api/src/routes/me.ts` | GET /me (ported), GET /plans, consents (GET/POST /me/consents), POST /me/export, POST /me/delete and DELETE /me. |
 | `apps/web/app/(app)/layout.tsx` | Signed-in area (dashboard, upload, report): an email account without a password is sent to set one first. |
-| `apps/web/app/(auth)/login/page.tsx` | Sign-in page: one card (Continue with Google · OR · Continue with email → password, or a code for a new email → set a password). One account per email. |
+| `apps/web/app/(auth)/login/page.tsx` | Sign-in page: one card (Continue with Google · OR · Continue with email → password, or a code for a new email → set a password). One account per email. While sign-in is invite-only (launch): "Login coming soon" + I'm interested, with an invite link to the form. |
 | `apps/web/app/(auth)/signup/page.tsx` | Redirects /signup to /login (one page for new and returning users). |
 | `apps/web/components/auth/LoginForm.tsx` | Sign-in card steps: email (Continue with Google · OR · Continue with email) → password, or a one-time code for a new email → set a password; Forgot password → code → new password. |
 | `apps/web/components/auth/LogoutButton.tsx` | Log-out button. |
@@ -403,6 +405,7 @@ _Generated from file headers by `npm run docs:index` — 436 files._
 | `packages/db/migrations/0036_trade_check_plans.sql` | Trade Check phase 2 (architecture doc §5, §8): the trader's own rules, the day's trade plan and its typed lines (parsed, features, check result, decision: edited / removed / kept with a reason), the pre-trade checklist, chips shown and acted on; the trader's usual size per instrument on the profile; all per user, cleared on account deletion, in "Export my data". |
 | `packages/db/migrations/0037_plan_actuals.sql` | Trade Check phase 3, "actuals" (architecture doc §8.6–8.7): per plan line taken or not with its result (by the trader, or matched from their next tradebook), trades taken that were not in the plan (journal), and each day's plan-vs-actual score; cleared on account deletion, in "Export my data". |
 | `packages/db/migrations/0038_plan_day_limit.sql` | The Desk's daily loss limit set for one day (owner request, 30 Nov 2026): the amount, where it came from (typed, the sum of the day's stop-losses, or the trader's usual limit) and when it was set; part of the day's plan, so it is in "Export my data" and removed with the account. |
+| `packages/db/migrations/0039_launch_interest.sql` | Launch interest (owner, 27 Dec 2026): "I'm interested" taps while login and payments are coming soon, counted per kind (and per plan for payments), with an optional email to tell the visitor when it opens. |
 | `packages/db/optional/pg_cron.sql` | Optional: schedule the purge inside Postgres if pg_cron is available. |
 | `packages/db/scripts/seed-dev.mjs` | Applies seed.sql (dev user with credits) — only when SEED_DEV_DATA=true (set by infra/compose.dev.yml only). |
 | `packages/db/scripts/setup-roles.mjs` | Creates/updates the login roles lens_app and lens_worker with passwords from env (runs after migrations, as superuser). |
@@ -460,6 +463,7 @@ _Generated from file headers by `npm run docs:index` — 436 files._
 | `apps/api/test/events.test.ts` | POST /events: allow-listed names only; visitors may send only the landing events (REQ-4); journey events from signed-in users (REQ-2). |
 | `apps/api/test/helpers.ts` | API test helpers: app on a fresh migrated database (lens_app connection), session cookies, multipart bodies, captured mail. |
 | `apps/api/test/journal.test.ts` | Journal API: save, list, update, empty removes, delete; validation (emotion, tags, sizes); private to each user; signed-out 401. |
+| `apps/api/test/launch.test.ts` | Launch gate: invite-only sign-in refuses unlisted emails on every route before an account exists; "I'm interested" counts, emails need consent, the owner-only CSV. |
 | `apps/api/test/market-iq.test.ts` | Market IQ access on the server: the flag (off/owner/paid), staff, India only, an open plan window; the status call sends the internal key and reports an unreachable service as 503. |
 | `apps/api/test/market.test.ts` | Market data: automatic sync (Upstox, only the missing days, retries, NSE fallback, status and stale flag when both fail) with a fake network; the report route (India only, masked for other markets, owner only). |
 | `apps/api/test/openapi-doc.ts` | Builds the app with placeholder dependencies (no database connection is opened) to read its OpenAPI document. |
@@ -628,6 +632,13 @@ _Generated from file headers by `npm run docs:index` — 436 files._
 | File | What it does |
 |---|---|
 | `apps/web/app/manual.css` | Styles for the user manual page (/manual), scoped to .mn and built on the site's tokens (globals.css). |
+
+### Launch
+
+| File | What it does |
+|---|---|
+| `apps/api/src/routes/interest.ts` | POST /interest ("I'm interested" while login/payments are coming soon; optional email with consent) and the owner-only email list GET /admin/interest/emails.csv (audited). |
+| `apps/web/components/launch/InterestButton.tsx` | "I'm interested" while login or payments are coming soon: one tap is counted (once per browser), then an optional email with a consent tick to be told when it opens. |
 
 ### Legal
 

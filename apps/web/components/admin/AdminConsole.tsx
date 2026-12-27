@@ -57,7 +57,7 @@ export default function AdminConsole({ role, perms, pg }: { role: string; perms:
           {tab === 'finance' && <FinanceTab d={d} />}
           {tab === 'errors' && <ErrorsTab d={d} />}
           {tab === 'support' && <SupportTab d={d} reload={() => load('support')} canGrant={perms.includes('plans:grant')} />}
-          {tab === 'product' && <ProductTab d={d} />}
+          {tab === 'product' && <ProductTab d={d} owner={role === 'owner'} />}
         </div>
       )}
     </div>
@@ -143,9 +143,23 @@ function SupportTab({ d, reload, canGrant }: { d: any; reload: () => void; canGr
   </>;
 }
 
-function ProductTab({ d }: { d: any }) {
+/** Launch interest: "I'm interested" taps while login and payments are coming soon (all time). Owners can download the emails. */
+function InterestPanel({ rows, owner }: { rows: any[]; owner: boolean }) {
+  const sum = (kind: string, f: 'taps' | 'visitors' | 'emails') => rows.filter((r) => r.kind === kind).reduce((a, r) => a + r[f], 0);
+  const label = (r: any) => r.kind === 'login' ? 'Login' : `Payments · ${r.plan ? r.plan[0].toUpperCase() + r.plan.slice(1) : 'no plan'}`;
+  return <>
+    <div className="rv-kpis s12"><Kpi label="Interested in login" value={sum('login', 'taps')} sub={`${sum('login', 'visitors')} unique visitors`} />
+      <Kpi label="Interested in payments" value={sum('payments', 'taps')} sub={`${sum('payments', 'visitors')} unique visitors`} />
+      <Kpi label="Emails left" value={sum('login', 'emails') + sum('payments', 'emails')} sub="to tell when it opens" /></div>
+    <Panel title="Launch interest" sub={owner ? <>all time · <a className="link" href="/api/v1/admin/interest/emails.csv">Download emails (CSV)</a></> : 'all time'} span="s12">
+      <Table cols={[['Interested in', label], ['Taps', (r) => r.taps, 'n'], ['Unique visitors', (r) => r.visitors, 'n'], ['Emails', (r) => r.emails, 'n']]} rows={rows} /></Panel>
+  </>;
+}
+
+function ProductTab({ d, owner }: { d: any; owner: boolean }) {
   const k = d.k, fr = k.started_30d ? Math.round((k.failed_30d / k.started_30d) * 100) : 0;
   return <>
+    {d.interest && <InterestPanel rows={d.interest} owner={owner} />}
     <div className="rv-kpis s12"><Kpi label="Reports (30 days)" value={k.reports_30d} sub={`${k.reports_1d} today`} /><Kpi label="Files per report" value={k.files_per_report || 0} /><Kpi label="Upload failure rate" value={fr + '%'} sub={`${k.failed_30d} of ${k.started_30d} uploads`} tone={fr > 5 ? 'loss' : undefined} /><Kpi label="Uploads started" value={k.started_30d} sub="last 30 days" /></div>
     <Panel title="Reports created" sub="last 30 days" span="s7"><Bars rows={d.daily} k="reports" label={(r) => r.day.slice(5)} /></Panel>
     <Panel title="Most-used tabs" span="s5"><Table cols={[['Tab', (r) => r.tab], ['Views', (r) => r.n, 'n']]} rows={d.tabs} /></Panel>

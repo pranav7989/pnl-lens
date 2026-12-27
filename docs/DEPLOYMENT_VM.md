@@ -94,7 +94,7 @@ Repository → Settings → Secrets and variables → Actions:
 
 Settings → Environments → `production`: add yourself as a required reviewer if every deploy should wait for a click.
 
-`ci.yml` runs on every push. `deploy.yml` runs when you push a `v*` tag: it builds and pushes the four images, then runs `infra/scripts/deploy.sh <tag>` on the server over SSH.
+`ci.yml` runs on every push. `deploy.yml` runs when you push a `v*` tag: it builds and pushes the five images (web, api, worker, tools, marketiq), then runs `infra/scripts/deploy.sh <tag>` on the server over SSH.
 
 ## 8. First deploy
 

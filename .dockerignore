@@ -8,3 +8,7 @@ tests
 apps/web/tests
 packages/engine/test
 *.md
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache

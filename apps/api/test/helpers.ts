@@ -39,11 +39,11 @@ export interface TestApp {
   close(): Promise<void>;
 }
 
-export async function testApp(dbName: string): Promise<TestApp> {
+export async function testApp(dbName: string, over: Partial<Config> = {}): Promise<TestApp> {
   const t = await freshDb(dbName);
   const { db, pool } = createDb({ connectionString: t.appUrl, max: 5, ssl: false });
   const storage = memoryStorage(), queue = memoryQueue(), mail: Mail[] = [];
-  const app = await buildApp({ config: testConfig(), db, pool, storage, queue, mail: async (m) => { mail.push(m); } });
+  const app = await buildApp({ config: testConfig(over), db, pool, storage, queue, mail: async (m) => { mail.push(m); } });
   await app.ready();
   return { app, t, storage, queue, mail, async close() { await app.close(); await db.destroy(); await t.close(); } };
 }

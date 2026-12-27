@@ -157,7 +157,10 @@ async function productTab() {
       count(*) filter (where name='signup_from_blog')::int as signups
       from events where name in ('upload_started','signup_from_blog') and created_at > now() - interval '30 days'`);
   const blog = { posts: blogPosts, ...blogFunnel };
-  return { k, daily, failures, tabs, brokers, landing, journey, instagram, social, blog };
+  // launch (27 Dec 2026): "I'm interested" while login and payments are coming soon — all time, payments per plan
+  const interest = await q(`select kind, coalesce(plan_id, '') as plan, count(*)::int as taps, count(distinct ip_hash)::int as visitors,
+      count(email)::int as emails from interest group by 1, 2 order by 1, 2`);
+  return { k, daily, failures, tabs, brokers, landing, journey, instagram, social, blog, interest };
 }
 
 return { usersTab, financeTab, errorsTab, supportTab, userLookup, productTab };

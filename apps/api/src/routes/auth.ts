@@ -16,6 +16,7 @@ import { trackWith } from '@pnl-lens/shared/admin/telemetry';
 import { otpEmail } from '@pnl-lens/shared/mail';
 import type { App, Deps } from '../app.js';
 import { fail, ok, asFetchLike, ipOf, requireUser } from '../lib/http.js';
+import { signinAllowed, SIGNIN_CLOSED_MESSAGE } from '../lib/signin-gate.js';
 
 /** The OAuth cookie must reach both callbacks: /api/auth/google/callback (what Google redirects to) and /api/v1/…. */
 const OAUTH_PATH = '/api';
@@ -23,6 +24,9 @@ const strict = { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } };
 
 export async function authRoutes(app: App, deps: Deps, opts: { googleCallbackOnly?: boolean } = {}) {
   const store = new PgAuthStore(deps.pool);
+  /** Launch gate (SIGNIN_MODE=invite): checked before any account is created or any code is sent. */
+  const allowed = (email: string) => signinAllowed(deps.pool, deps.config.signin, email);
+  const closed = (reply: FastifyReply) => fail(reply, 403, 'signin_closed', SIGNIN_CLOSED_MESSAGE);
   const track = (u: string | null, name: string, props?: Record<string, unknown>) => trackWith(deps.pool, u, name, props);
   /** REQ-7: a first sign-in (no earlier login) that started from a blog article. Call before markLogin. */
   const trackBlogSignup = async (userId: string, fromBlog: boolean, method: 'email' | 'google') => {
@@ -43,6 +47,10 @@ export async function authRoutes(app: App, deps: Deps, opts: { googleCallbackOnl
     if (q.error) return failed(`provider_${q.error}`);
     try {
       const { profile, next } = await finishGoogle({ origin, code: q.code || '', state: q.state || '', cookie: req.cookies[OAUTH_COOKIE] });
+      if (!(await allowed(profile.email))) {
+        req.log.info({ event: 'google_signin_closed' });
+        return reply.clearCookie(OAUTH_COOKIE, { path: OAUTH_PATH }).redirect(new URL('/login?error=closed', origin).toString());
+      }
       const user = await store.upsertUserByGoogle({ ...profile, country: clientCountry(r) });
       if (user.status !== 'active') return failed('blocked');
       await trackBlogSignup(user.id, /[?&]from=blog(&|$)/.test(next), 'google');
@@ -101,6 +109,7 @@ export async function authRoutes(app: App, deps: Deps, opts: { googleCallbackOnl
   }, async (req, reply) => {
     const email = normaliseEmail((req.body as any)?.email);
     if (!email) return fail(reply, 400, 'invalid_email', 'Enter a valid email address.');
+    if (!(await allowed(email))) return closed(reply);
     return sent(reply, await sendCode(req, email));
   });
 
@@ -115,6 +124,7 @@ export async function authRoutes(app: App, deps: Deps, opts: { googleCallbackOnl
   }, async (req, reply) => {
     const email = normaliseEmail((req.body as any)?.email);
     if (!email) return fail(reply, 400, 'invalid_email', 'Enter a valid email address.');
+    if (!(await allowed(email))) return closed(reply);
     const { rows } = await deps.pool.query('select password_hash is not null as has from public.users where email = $1 and status = $2', [email, 'active']);
     if (rows[0]?.has) return ok(reply, { method: 'password' });
     return sent(reply, await sendCode(req, email), { method: 'code' });
@@ -128,6 +138,7 @@ export async function authRoutes(app: App, deps: Deps, opts: { googleCallbackOnl
     const body = req.body as any, ip = ipOf(req);
     const email = normaliseEmail(body?.email), password = typeof body?.password === 'string' ? body.password : '';
     if (!email || !password) return fail(reply, 400, 'invalid_input', 'Enter your email and password.');
+    if (!(await allowed(email))) return closed(reply);
     const { rows } = await deps.pool.query(
       `select id, country, status, password_hash, password_locked_until > now() as locked from public.users where email = $1`, [email]);
     const u = rows[0];
@@ -183,6 +194,7 @@ export async function authRoutes(app: App, deps: Deps, opts: { googleCallbackOnl
   }, async (req, reply) => {
     const email = normaliseEmail((req.body as any)?.email);
     if (!email) return fail(reply, 400, 'invalid_email', 'Enter a valid email address.');
+    if (!(await allowed(email))) return closed(reply);
     return sent(reply, await sendCode(req, email, false));
   });
 
@@ -195,6 +207,7 @@ export async function authRoutes(app: App, deps: Deps, opts: { googleCallbackOnl
     const email = normaliseEmail(body?.email);
     const code = typeof body?.code === 'string' ? body.code.trim() : '';
     if (!email || !/^\d{6}$/.test(code)) return fail(reply, 400, 'invalid_input', 'Enter the 6-digit code from the email.');
+    if (!(await allowed(email))) return closed(reply);
     const otp = await store.latestOtp(email);
     const bad = (msg = 'That code is wrong or has expired.') => fail(reply, 401, 'invalid_code', msg);
     if (!otp || otp.consumedAt || new Date(otp.expiresAt) < new Date()) return bad();
@@ -226,7 +239,7 @@ export async function authRoutes(app: App, deps: Deps, opts: { googleCallbackOnl
 
   /** Which sign-in methods are configured (the login page shows the Google button only when it works). */
   app.get('/auth/providers', { schema: { tags: ['auth'], summary: 'Configured sign-in methods' } }, async (_req, reply) =>
-    ok(reply, { google: googleEnabled(), email: true }));
+    ok(reply, { google: googleEnabled(), email: true, signin: deps.config.signin?.mode ?? 'open' }));
 
   /** POST — clears the session cookie. */
   app.post('/auth/logout', { schema: { tags: ['auth'], summary: 'Sign out' } }, async (_req, reply) =>

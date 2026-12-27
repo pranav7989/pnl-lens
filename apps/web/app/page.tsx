@@ -11,6 +11,7 @@ import { plansFor, regionFor } from '@pnl-lens/shared/pricing';
 import Landing from '@/components/landing/Landing';
 import { siteFor } from '@pnl-lens/shared/site';
 import { listPosts } from '@/lib/blog';
+import { apiServer } from '@/lib/api-client';
 
 const SITE_URL = (process.env.APP_URL || 'https://pnllens.com').replace(/\/$/, '');
 import './landing.css';
@@ -35,11 +36,14 @@ export default async function Home(props: { searchParams: Promise<{ region?: str
   const region = regionFor(country);
   // REQ-7 landing preview: the latest 3 published posts for this site (the section is hidden when there are none)
   const { posts } = await listPosts(region === 'IN' ? 'india' : 'global');
+  // launch: login (SIGNIN_MODE=invite) and payments (PAYMENTS_MODE=off) "coming soon"; signed-in users are past the login gate
+  const [providers, pay] = await Promise.all([apiServer<{ signin?: string }>('/auth/providers'), apiServer<{ mode?: string }>('/payments/config')]);
+  const soon = { login: !user && providers.data?.signin === 'invite', payments: pay.data?.mode !== 'razorpay' };
   return (
     <div>
       {/* Organization structured data with the social profiles (REQ-5, SEO) */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ '@context': 'https://schema.org', '@type': 'Organization', name: 'PnL Lens', url: SITE_URL, logo: `${SITE_URL}/icon.svg`, sameAs: [siteFor(region).social.instagram, siteFor(region).social.x] }) }} />
-      <Landing signedIn={!!user} plans={plans} region={region} posts={posts.slice(0, 3)} />
+      <Landing signedIn={!!user} plans={plans} region={region} posts={posts.slice(0, 3)} soon={soon} />
       <Script src="/landing.js" strategy="afterInteractive" />
     </div>
   );

@@ -5069,6 +5069,82 @@
           }
         }
       }
+    },
+    "/api/v1/interest": {
+      "post": {
+        "summary": "Record interest in login or payments (coming soon)",
+        "tags": [
+          "launch"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "login",
+                      "payments"
+                    ]
+                  },
+                  "plan": {
+                    "type": "string",
+                    "enum": [
+                      "single",
+                      "snapshot",
+                      "progress",
+                      "discipline"
+                    ]
+                  },
+                  "region": {
+                    "type": "string",
+                    "enum": [
+                      "IN",
+                      "GLOBAL"
+                    ]
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "consent": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/interest/emails.csv": {
+      "get": {
+        "summary": "Interest emails as CSV (owner only, audited)",
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
     }
   },
   "servers": [

@@ -89,6 +89,8 @@ main:has(.lp), body:has(.lp) > main { max-width: none; padding: 0; }
 /* REQ-4: "how it works" as three one-line steps in a row (stacked on phones) */
 .lp-steps.compact .lp-card { padding: 16px 18px; gap: 4px; } .lp-steps.compact h3 { font-size: 17px; } .lp-steps.compact p { font-size: 15px; }
 .lp-trustline a { color: var(--mut); text-decoration: underline; text-underline-offset: 3px; }
+.lp-soon { margin: 18px 0 0; color: var(--y); font-size: 15px; font-weight: 600; } .lp-soon a { color: var(--ink); text-underline-offset: 3px; margin-left: 4px; }
+.lp-plan .interest, .lp-plan .interest-email { margin-top: 10px; } .lp-plan .interest-email .field { width: 100%; }
 /* "See plans" pill: shown by landing.js after the hero, hidden while pricing is on screen */
 .lp-pill { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 40; background: var(--y); color: var(--on-y); font-weight: 600; font-size: 15px; text-decoration: none; padding: 12px 22px; border-radius: 999px; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
 .lp-pill[hidden] { display: none; }

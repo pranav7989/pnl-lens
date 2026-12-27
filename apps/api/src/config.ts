@@ -26,7 +26,11 @@ export interface Config {
   rateLimitExemptIps?: string[];
   /** Market IQ data service (docs/MARKET_IQ.md): URL, shared key and who may see the sheets. */
   marketIq?: MarketIqConfig;
+  /** Who may sign in (docs/LAUNCH_DAY.md): open to everyone, or only SIGNIN_ALLOWLIST emails and owner/admin accounts. Absent = open. */
+  signin?: SigninConfig;
 }
+
+export interface SigninConfig { mode: 'open' | 'invite'; allow: string[] }
 
 const req = (env: NodeJS.ProcessEnv, k: string) => {
   const v = env[k];
@@ -57,5 +61,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     exposeOpenApi: !production || env.EXPOSE_OPENAPI === 'true',
     rateLimitExemptIps: (env.RATE_LIMIT_EXEMPT_IPS || '').split(',').map((s) => s.trim()).filter(Boolean),
     marketIq: marketIqConfig(env),
+    signin: signinConfig(env),
   };
+}
+
+/** SIGNIN_MODE=open|invite (default open) and SIGNIN_ALLOWLIST=a@x.com,b@y.com (lower-cased; only read in invite mode). */
+export function signinConfig(env: NodeJS.ProcessEnv): SigninConfig {
+  const mode = (env.SIGNIN_MODE || 'open').trim().toLowerCase();
+  if (mode !== 'open' && mode !== 'invite') throw new Error('SIGNIN_MODE must be open or invite');
+  return { mode, allow: (env.SIGNIN_ALLOWLIST || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean) };
 }

@@ -5,12 +5,13 @@
  */
 /**
  * BuyButton — one button for both payment modes.
- *   off      → "Payments opening soon" + support email (no request)
+ *   off      → "Payments coming soon" + "I'm interested" for this plan (launch, 27 Dec 2026)
  *   razorpay → loads checkout.js, opens Razorpay Checkout, verifies on success; the plan is granted by the webhook
  * Mode comes from GET /api/v1/payments/config (PAYMENTS_MODE on the API).
  */
 'use client';
 import { useEffect, useState } from 'react';
+import InterestButton from '@/components/launch/InterestButton';
 
 declare global { interface Window { Razorpay?: any } }
 const loadCheckout = () => new Promise<void>((res, rej) => {
@@ -45,8 +46,8 @@ export default function BuyButton({ planId, label, primary, source }: { planId: 
     finally { setBusy(false); }
   }
 
-  if (mode === 'off') return <div><button className={`btn btn-block ${primary ? '' : 'ghost'}`} disabled>Payments opening soon</button>
-    <p className="muted tiny buy-note">Write to <a className="link" href="mailto:support@pnllens.com">support@pnllens.com</a> to be notified.</p></div>;
+  if (mode === 'off') return <div><button className="btn btn-block ghost" disabled>Payments coming soon</button>
+    <div className="buy-note"><InterestButton kind="payments" plan={planId} primary={primary} /></div></div>;
   return <div><button className={`btn btn-block ${primary ? '' : 'ghost'}`} onClick={buy} disabled={busy || !mode}>{busy ? 'Opening…' : label}</button>
     {msg && <p className="muted small buy-note">{msg}</p>}</div>;
 }

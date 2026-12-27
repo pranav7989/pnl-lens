@@ -42,6 +42,7 @@ Questions about privacy: **support@pnllens.com**. Our Grievance Officer is liste
 | **Consent records** | What you agreed to (processing, and the optional research use), the version of the wording, the time, your IP address and browser type | You |
 | **Usage and security logs** | IP address; browser type; pages and app actions (for example "upload started", "report viewed", "tab viewed"); error reports from the app (error message, page, technical trace); daily activity; a record of important account actions (audit log); a log of every access to your uploaded files | Your device, our servers |
 | **Support messages** | What you write to support@pnllens.com and our notes on the request | You |
+| **"I'm interested" list** | While sign-in or payments are not open yet: that you tapped "I'm interested" (login, or a plan), your site (India or Global), the time, a scrambled (hashed) form of your IP address to count unique visitors, and **only if you choose to leave it**, your email address and the time you agreed to be emailed | You |
 
 **What we do not collect:** broker passwords, broker API keys or access to your broker account; your full card or bank details; precise location (we only infer your country, from your network address).
 
@@ -58,6 +59,7 @@ Questions about privacy: **support@pnllens.com**. Our Grievance Officer is liste
 | Keep tax and accounting records | Payments, account | Compliance with law (s. 7(c)/(d)) **LAWYER CHECK** | Legal obligation (Art. 6(1)(c)) |
 | Improve PnL Lens (research), **only if you opt in** | Trades and reports, pseudonymised (see section 5) | Separate consent (s. 6) | Consent (Art. 6(1)(a)) |
 | Answer support requests | Support messages, account | Consent / legitimate use | Contract / legitimate interests |
+| Count interest before launch, and email you once when sign-in or payments open, **only if you left your email and ticked the box** | "I'm interested" list | Consent (s. 6) | Consent (Art. 6(1)(a)) |
 
 **Automated analysis.** Your report is produced automatically from your own trades. It describes what already happened and has no legal or similarly significant effect on you, so it is not "automated decision-making" in the GDPR Article 22 sense. **LAWYER CHECK**
 
@@ -124,6 +126,7 @@ Some of our service providers (section 8) process limited data outside India, fo
 | **Account** | Until you close it. After closure we delete your reports and trades, and anonymise your account record (email, name and Google ID removed). |
 | **Payment and invoice records** | **[8 years]** after the financial year of the payment, as Indian tax and accounting law requires, even if you close your account. **LAWYER CHECK** (confirm the period under the Companies Act, 2013 s. 128, the CGST Act, 2017 s. 36 and the Income-tax Act) |
 | **Sign-in codes** | Deleted 7 days after they are created. **BUILT ✓** |
+| **"I'm interested" list** | Emails: until we have told you the feature is open, or sooner if you ask us (write to support@pnllens.com) or close an account with that email, and at most **[12 months]**. Taps without an email are counts only. **LAWYER CHECK** (deletion after the launch email is done by the owner, not yet automatic) |
 | **Usage and error logs** | **[12 months]**, then deleted or aggregated. **LAWYER CHECK** (BUILT ✓: automatic 12-month purge, `purge_logs`; period configurable) |
 | **Audit log and file-access log** | **[24 months]**, for security and to show who accessed what. **LAWYER CHECK** (BUILT ✓: automatic 24-month purge) |
 | **Consent records** | As long as your account exists, plus **[3 years]**, to prove consent was given. **LAWYER CHECK** |

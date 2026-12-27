@@ -1,5 +1,7 @@
 # Go-live checklist
 
+**Launch order for the waitlist launch (login and payments "coming soon"): `docs/LAUNCH_DAY.md`.**
+
 Everything the code can do is built and tested (`docs/BACKEND_V2_PLAN.md`, Phases 1–8). What is left needs a person: accounts, keys, legal review and a few decisions. Tick each item before switching DNS to the new server.
 
 ## A. Owner tasks (accounts and keys)

@@ -39,6 +39,7 @@ import { marketRoutes } from './routes/market.js';
 import { marketIqRoutes } from './routes/market-iq.js';
 import { deskRoutes } from './routes/desk.js';
 import { tradeCheckRoutes } from './routes/trade-check.js';
+import { interestRoutes } from './routes/interest.js';
 
 export interface Deps {
   config: Config;
@@ -150,6 +151,7 @@ export async function buildApp(deps: Deps): Promise<App> {
     await marketIqRoutes(v1 as App, deps);
     await deskRoutes(v1 as App, deps);
     await tradeCheckRoutes(v1 as App, deps);
+    await interestRoutes(v1 as App, deps);
     if (deps.config.exposeOpenApi) v1.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
   }, { prefix: '/api/v1' });
 

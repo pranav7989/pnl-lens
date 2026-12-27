@@ -33,9 +33,12 @@ for (const [region, from] of [['in', '₹99'], ['global', '$9']] as const) {
 
     test('phone pricing shows Progress first, then Snapshot, Single, Discipline, each with its button', async ({ page }) => {
       await page.goto(`/?region=${region}`);
-      const cards = await page.locator('.lp-plan').evaluateAll((els) => els.map((e) => ({ id: e.getAttribute('data-plan'), top: e.getBoundingClientRect().top, btn: !!e.querySelector('a.lp-btn') })));
+      const cards = await page.locator('.lp-plan').evaluateAll((els) => els.map((e) => ({ id: e.getAttribute('data-plan'), top: e.getBoundingClientRect().top, btn: !!e.querySelector('.lp-btn') })));
       expect([...cards].sort((a, b) => a.top - b.top).map((c) => c.id)).toEqual(['progress', 'snapshot', 'single', 'discipline']);
       expect(cards.every((c) => c.btn)).toBe(true);
+      // launch: payments are off on the test stack, so every card says so and offers "I'm interested"
+      await expect(page.locator('.lp-plan').getByRole('button', { name: 'Payments coming soon' })).toHaveCount(4);
+      await expect(page.locator('.lp-plan').getByRole('button', { name: 'I’m interested' })).toHaveCount(4);
     });
 
     test(`hero "See plans · from ${from}", the menu's Pricing link and the pill all reach pricing`, async ({ page }) => {
