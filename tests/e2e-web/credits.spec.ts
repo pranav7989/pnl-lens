@@ -53,9 +53,11 @@ test('Snapshot granted: 5 left → create → 4; plan card wording; after the wi
   await page.getByRole('button', { name: 'Analyse' }).click();
   await page.waitForURL(/\/report\//, { timeout: 90_000 });
   await expect(page.locator('.credits-pill')).toHaveText('4 reports left');
+  // the card shows the date in the browser's time zone: India for real users, UTC on CI, so between 18:30 and 24:00 UTC
+  // the two differ by a day. Accept the India date or the UTC date (the regex is case-insensitive).
   const useBy = sql(`select to_char(ends_at at time zone 'Asia/Kolkata', 'DD-MON-YY') from subscriptions s join users u on u.id = s.user_id where u.email = '${email}'`);
-  const card = useBy.replace(/^(\d\d)-([A-Z])([A-Z]{2})-/, (_m, d, a, b) => `${d}-${a}${b.toLowerCase()}-`);
-  await expect(page.locator('.ws-plan-line')).toHaveText(new RegExp(`^Snapshot · 1 of 5 reports used · use by (${useBy}|${card})$`, 'i'));
+  const useByUtc = sql(`select to_char(ends_at at time zone 'UTC', 'DD-MON-YY') from subscriptions s join users u on u.id = s.user_id where u.email = '${email}'`);
+  await expect(page.locator('.ws-plan-line')).toHaveText(new RegExp(`^Snapshot · 1 of 5 reports used · use by (${useBy}|${useByUtc})$`, 'i'));
   await noCredit(page);
 
   // the plan window ends: 0 usable, the old report still opens, "+" is refused with the ended message
